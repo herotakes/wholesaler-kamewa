@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% from "_fax_mode.html" import mode_banner %}
+{% block title %}FAX確認 {{ f.fax_no }}{% endblock %}
+{% block content %}
+{% set ro = f.status != 'draft' %}
+<h1>FAX確認 {{ f.fax_no }}
+  {% if f.is_correction %}<span class="tag warn">訂正FAX</span>{% endif %}
+  {% if f.status == 'approved' %}<span class="tag ok">承認済 {{ f.approved_by }} {{ f.approved_at }}</span>{% elif f.status == 'rejected' %}<span class="tag">却下：{{ f.review_note }}</span>{% else %}<span class="tag warn">確認待ち</span>{% endif %}
+</h1>
+{{ mode_banner(f.ocr_mode, f.ocr_engine, f.ocr_status, f.ocr_error) }}
+{% if f.status == 'approved' %}
+<div class="okbox" style="margin-bottom:12px">
+  {% if f.is_correction %}元の注文 <a href="{{ url_for('main.order_detail', order_id=f.correction_of_order_id) }}">{{ f.correction_order_no }}</a> に反映済み（変更前後は受注の履歴にあります）。
+  {% else %}受注 <a href="{{ url_for('main.order_detail', order_id=f.approved_order_id) }}">{{ f.approved_order_no }}</a> を登録済み。分荷・加工へそのまま進めます。{% endif %}
+</div>
+{% endif %}
+
+<div class="fax-split">
+  <div class="fax-original">
+    <div class="form-row" style="justify-content:space-between;margin:0 0 6px">
+      <span class="muted">原本：{{ f.filename }}（{{ (f.size_bytes / 1024)|round(1) }} KB）</span>
+      <span><a href="{{ url_for('fax.original', fax_id=f.id) }}" target="_blank">別タブで拡大</a> ／ <a href="{{ url_for('fax.original', fax_id=f.id, raw=1) }}">元ファイル</a></span>
+    </div>
+    {% if f.media_type == 'application/pdf' %}
+      <iframe src="{{ url_for('fax.original', fax_id=f.id) }}#view=FitH" title="FAX原本"></iframe>
+    {% else %}
+      <a href="{{ url_for('fax.original', fax_id=f.id) }}" target="_blank"><img src="{{ url_for('fax.original', fax_id=f.id) }}" alt="FAX原本"></a>
+    {% endif %}
+  </div>
+
+  <form method="post" action="{{ url_for('fax.save', fax_id=f.id) }}">
+    {% if f.duplicates %}
+    <div class="problems" style="padding-left:14px;margin-bottom:12px">重複候補：
+      {% for x in f.duplicates %}<a href="{{ url_for('fax.review', fax_id=x.id) }}">{{ x.fax_no }}</a>（{{ x.why }}・{{ {'draft':'確認待ち','approved':'承認済','rejected':'却下'}[x.status] }}）{% if not loop.last %}、{% endif %}{% endfor %}
+      {% if not ro %}<label style="display:block;margin-top:6px;color:var(--ink)"><input type="checkbox" name="not_duplicate" value="1" {% if f.not_duplicate_confirmed %}checked{% endif %} style="width:22px;height:22px"> 原本を確認し、重複ではない（別の注文である）ことを確認しました</label>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2 style="margin-top:0">注文ヘッダー</h2>
+      <div class="ocr-fields">読取：得意先「{{ f.customer_text or '—' }}」／納品先「{{ f.destination_text or '—' }}」／納品日「{{ f.delivery_date_text or '—' }}」／注文書No.「{{ f.fax_ref or '—' }}」{% if f.corrects_ref %}／訂正元「{{ f.corrects_ref }}」{% endif %}</div>
+      <ul class="issues">{% for i in f.header_issues %}<li class="{{ i.src }}">{{ i.src }}：{{ i.text }}</li>{% endfor %}</ul>
+      <div class="form-row">
+        <label>得意先<select name="customer_id" {{ 'disabled' if ro }} class="{{ 'missing' if not f.customer_id }}"><option value="">（未確定）</option>
+          {% for c in m.customers %}<option value="{{ c.id }}" {% if c.id == f.customer_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+        <label>区分<select name="is_correction" {{ 'disabled' if ro }}><option value="0">新規注文</option><option value="1" {% if f.is_correction %}selected{% endif %}>訂正FAX</option></select></label>
+        {% if not f.is_correction %}
+        <label>納品先<select name="destination_id" {{ 'disabled' if ro }} class="{{ 'missing' if not f.destination_id }}"><option value="">（未確定）</option>
+          {% for d in m.destinations if not f.customer_id or d.customer_id == f.customer_id %}<option value="{{ d.id }}" {% if d.id == f.destination_id %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></label>
+        <label>希望納品日<input type="date" name="delivery_date" value="{{ f.delivery_date or '' }}" {{ 'disabled' if ro }} class="{{ 'missing' if not f.delivery_date }}"></label>
+        {% else %}
+        <label>訂正対象の元の注文<select name="correction_of_order_id" {{ 'disabled' if ro }} class="{{ 'missing' if not f.correction_of_order_id }}"><option value="">（未選択）</option>
+          {% for o in order_choices %}<option value="{{ o.id }}" {% if o.id == f.correction_of_order_id %}selected{% endif %}>{{ o.order_no }} {{ o.destination_name }} 納品 {{ o.delivery_date }}（{{ o.source_ref }}）</option>{% endfor %}
+          {% if f.correction_of_order_id and f.correction_of_order_id not in order_choices|map(attribute='id')|list %}<option value="{{ f.correction_of_order_id }}" selected>{{ f.correction_order_no }}</option>{% endif %}</select></label>
+        {% endif %}
+      </div>
+      {% if f.is_correction and original_lines %}
+      <div class="muted">元の注文の明細：{% for ol in original_lines %}{{ ol.line_no }}. {{ ol.product_name }} {{ ol.order_qty }}{{ ol.order_unit }}{{ '（取消済）' if ol.status == 'cancelled' else ('（出荷済）' if ol.status == 'shipped' else '') }}{% if not loop.last %}／{% endif %}{% endfor %}</div>
+      {% endif %}
+    </div>
+
+    <h2>明細（原文と照合結果）</h2>
+    {% for l in f.lines %}
+    {% set p = 'L%d_'|format(l.id) %}
+    {% set cancel = f.is_correction and l.action == 'cancel' %}
+    <div class="fax-line {{ 'excluded' if l.excluded }} {{ 'blocked' if not l.excluded and not cancel and (not l.product_id or not l.order_qty or not l.order_unit) }}">
+      <div class="form-row" style="justify-content:space-between;margin:0">
+        <b>{{ l.line_no }}行目</b>
+        {% if not ro %}<label class="muted" style="flex-direction:row;align-items:center"><input type="checkbox" name="{{ p }}excluded" value="1" {% if l.excluded %}checked{% endif %}> この行は受注にしない</label>{% endif %}
+      </div>
+      <div class="raw">{{ l.raw_text or '（原文なし）' }}</div>
+      <div class="ocr-fields">読取：品名「{{ l.product_text or '—' }}」 数量「{{ l.quantity_text or '判読不能／記載なし' }}」 単位「{{ l.unit_text or '—' }}」 加工「{{ l.processing_text or '—' }}」{% if l.change_text %} 区分「{{ l.change_text }}」{% endif %}</div>
+      <ul class="issues">{% for i in l.issues %}<li class="{{ i.src }}">{{ i.src }}：{{ i.text }}</li>{% endfor %}</ul>
+      {% if f.is_correction %}
+      <div class="form-row">
+        <label>訂正区分<select name="{{ p }}action" {{ 'disabled' if ro }}>
+          {% for k, v in [('change','変更'),('add','追加'),('cancel','取消')] %}<option value="{{ k }}" {% if l.action == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+        <label>元の明細<select name="{{ p }}target_order_line_id" {{ 'disabled' if ro }} class="{{ 'missing' if l.action != 'add' and not l.target_order_line_id }}"><option value="">（未選択）</option>
+          {% for ol in original_lines if ol.status == 'open' or ol.id == l.target_order_line_id %}<option value="{{ ol.id }}" {% if ol.id == l.target_order_line_id %}selected{% endif %}>{{ ol.line_no }}. {{ ol.product_name }} {{ ol.order_qty }}{{ ol.order_unit }}（{{ ol.billing_unit }}請求 {{ ol.unit_price|yen }}円）</option>{% endfor %}</select></label>
+      </div>
+      {% endif %}
+      <div class="form-row" {% if cancel %}style="opacity:.45"{% endif %}>
+        <label>商品<select name="{{ p }}product_id" class="prod {{ 'missing' if not l.product_id and not cancel }}" {{ 'disabled' if ro }}>
+          <option value="">（未確定）</option>
+          {% set ns = namespace(done=false) %}
+          {% if l.candidates %}<optgroup label="照合候補">
+            {% for c in l.candidates %}{% set hit = (not ns.done and c.product_id == l.product_id) %}{% if hit %}{% set ns.done = true %}{% endif %}<option value="{{ c.product_id }}" data-route="{{ c.route }}" data-instruction="{{ c.instruction }}" {% if hit %}selected{% endif %}>{{ c.label }}{% if c.instruction %}＋{{ c.instruction }}{% endif %}（{{ c.reason }}）</option>{% endfor %}
+          </optgroup>{% endif %}
+          <optgroup label="すべての商品">
+            {% for pr in m.products if pr.form != 'byproduct' %}<option value="{{ pr.id }}" {% if pr.id == l.product_id and not ns.done %}selected{% endif %}>{{ pr.name }}（{{ pr.spec }}）</option>{% endfor %}
+          </optgroup></select></label>
+        <label>数量<input name="{{ p }}order_qty" value="{{ l.order_qty or '' }}" class="cnt {{ 'missing' if not l.order_qty and not cancel }}" inputmode="decimal" {{ 'disabled' if ro }} placeholder="?"></label>
+        <label>注文単位<select name="{{ p }}order_unit" class="{{ 'missing' if not l.order_unit and not cancel }}" {{ 'disabled' if ro }}><option value="">（未確定）</option>
+          {% for u in units %}<option {% if u == l.order_unit %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>
+        <label>請求単位<select name="{{ p }}billing_unit" class="{{ 'missing' if not l.billing_unit and not cancel }}" {{ 'disabled' if ro }}><option value="">（未確定）</option>
+          {% for u in billing_units %}<option {% if u == l.billing_unit %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>
+        <label>税抜単価<input name="{{ p }}unit_price" value="{{ l.unit_price if l.unit_price is not none else '' }}" size="6" inputmode="numeric" class="{{ 'missing' if l.unit_price is none and not cancel }}" {{ 'disabled' if ro }}></label>
+        <label>ルート<select name="{{ p }}route" class="route {{ 'missing' if not l.route and not cancel }}" {{ 'disabled' if ro }}><option value="">（未確定）</option>
+          {% for k, v in routes.items() %}<option value="{{ k }}" {% if k == l.route %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+        <label>加工指示<input name="{{ p }}process_instruction" class="instr" value="{{ l.process_instruction }}" {{ 'disabled' if ro }}></label>
+        <label>認証指定<input type="checkbox" name="{{ p }}cert_required" value="1" {% if l.cert_required %}checked{% endif %} {{ 'disabled' if ro }} style="width:24px;height:24px"></label>
+      </div>
+    </div>
+    {% else %}
+    <div class="card muted">明細がありません。{% if not ro %}「明細を手入力で追加」から原本を見て入力してください。{% endif %}</div>
+    {% endfor %}
+
+    {% if not ro %}
+    <div class="card">
+      <label class="muted" style="display:block">確認メモ（任意・履歴に残ります）<input name="review_note" value="{{ f.review_note }}" style="width:100%"></label>
+      <div class="actions">
+        <button name="save" value="1">保存（承認はしない）</button>
+        <button name="add_line" value="1">明細を手入力で追加</button>
+      </div>
+      {% if problems %}
+      <p><b>承認できない理由（{{ problems|length }}件）</b></p>
+      <ul class="problems">{% for x in problems %}<li>{{ x }}</li>{% endfor %}</ul>
+      <p class="muted">項目を直したら「保存」で再チェックします。</p>
+      {% else %}
+      <div class="okbox">未確定の項目はありません。原本と照合したうえで承認してください。</div>
+      {% endif %}
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:700"><input type="checkbox" name="original_checked" value="1" style="width:26px;height:26px"> 左のFAX原本と全明細を照合しました（確認者：{{ g.user }}）</label>
+      <div class="actions">
+        <button class="primary big" formaction="{{ url_for('fax.approve', fax_id=f.id) }}" {% if problems %}disabled{% endif %}>
+          {{ '承認して元の注文を訂正' if f.is_correction else '承認して受注を登録' }}</button>
+      </div>
+    </div>
+    {% endif %}
+  </form>
+</div>
+
+{% if not ro %}
+<div class="grid" style="margin-top:14px">
+  <form method="post" action="{{ url_for('fax.rerun', fax_id=f.id) }}" class="card"><b>読み直す</b><p class="muted">読取結果と照合をやり直します（入力した確定値は読取結果で置き換わります）。</p><button>もう一度読み取る</button></form>
+  <form method="post" action="{{ url_for('fax.reject', fax_id=f.id) }}" class="card"><b>受注にしない</b><div class="form-row"><label>却下理由<input name="reason" required></label><button class="danger">却下</button></div></form>
+</div>
+{% endif %}
+{% include "_history.html" %}
+<script>
+document.querySelectorAll('select.prod').forEach(sel => sel.addEventListener('change', () => {
+  const o = sel.selectedOptions[0]; if (!o || !o.dataset.route) return;
+  const box = sel.closest('.fax-line');
+  box.querySelector('select.route').value = o.dataset.route;
+  if (o.dataset.instruction) box.querySelector('input.instr').value = o.dataset.instruction;
+}));
+</script>
+{% endblock %}

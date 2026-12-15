@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}計量・出荷{% endblock %}
+{% block content %}
+<h1>計量・出荷</h1>
+<table>
+  <tr><th>納品日</th><th>受注</th><th>納品先</th><th class="num">見込金額（税抜）</th><th>出荷前チェック</th><th></th></tr>
+  {% for r in rows %}
+  <tr><td>{{ r.order.delivery_date }}</td><td>{{ r.order.order_no }}</td><td><b>{{ r.order.destination_name }}</b></td>
+    <td class="num">{{ r.total|yen }}円</td>
+    <td>{% if r.can_confirm %}<span class="tag ok">出荷確定できます</span>{% else %}{% for p in r.problems %}<div class="tag ng" style="margin:2px 0">{{ p }}</div><br>{% endfor %}{% endif %}</td>
+    <td><a class="btn {{ 'primary' if r.can_confirm }}" href="{{ url_for('main.shipping_order', order_id=r.order.id) }}">計量・出荷</a></td></tr>
+  {% else %}<tr><td colspan="6" class="muted">未出荷の受注はありません</td></tr>{% endfor %}
+</table>
+{% endblock %}

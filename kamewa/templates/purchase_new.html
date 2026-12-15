@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}仮仕入・入荷登録{% endblock %}
+{% block content %}
+<h1>仮仕入・入荷登録（早朝）</h1>
+<form method="post" class="card">
+  <p class="muted">確定仕入明細が届く前でも、ここで登録した入荷ロットで分荷・加工を進められます。</p>
+  <div class="form-row">
+    <label>仕入先<select name="supplier_id" required><option value="">選択</option>
+      {% for s in m.suppliers %}<option value="{{ s.id }}" {% if form.supplier_id|string == s.id|string %}selected{% endif %}>{{ s.code }} {{ s.name }}</option>{% endfor %}</select></label>
+    <label>魚種・規格<select name="product_id" required><option value="">選択</option>
+      {% for p in m.products if p.form == 'whole' %}<option value="{{ p.id }}" {% if form.product_id|string == p.id|string %}selected{% endif %}>{{ p.name }}（{{ p.spec }}）</option>{% endfor %}</select></label>
+    <label>入荷日<input type="date" name="arrival_date" value="{{ form.arrival_date }}" required></label>
+  </div>
+  <div class="form-row">
+    <label>尾数<input class="cnt" name="pieces" inputmode="numeric" value="{{ form.pieces }}"></label>
+    <label>正味重量 kg<input class="kg" name="weight_kg" inputmode="decimal" value="{{ form.weight_kg }}" placeholder="10.000" required></label>
+    <label>仮単価 円/kg<input class="kg" name="unit_price" inputmode="numeric" value="{{ form.unit_price }}"></label>
+  </div>
+  <h2>産地・荷受情報（工程01〜06）</h2>
+  <div class="form-row">
+    <label>産地・海域<input name="origin_area" value="{{ form.origin_area }}" placeholder="例：架空県沖"></label>
+    <label>漁獲・収穫日<input type="date" name="catch_date" value="{{ form.catch_date }}"></label>
+    <label>天然／養殖<select name="production"><option value=""></option>{% for x in ['天然','養殖'] %}<option {% if form.production == x %}selected{% endif %}>{{ x }}</option>{% endfor %}</select></label>
+    <label>産地ロット・原始ロット<input name="source_lot_ref" value="{{ form.source_lot_ref }}"></label>
+    <label>箱・送り状番号<input name="box_ref" value="{{ form.box_ref }}"></label>
+    <label>入荷時温度 ℃<input name="arrival_temp_c" value="{{ form.arrival_temp_c }}" size="5" inputmode="decimal"></label>
+    <label>置場<input name="location" value="{{ form.location }}" placeholder="例：冷蔵庫A-1"></label>
+  </div>
+  <h2>認証区分</h2>
+  <div class="form-row">
+    <label>認証区分（検証用）<select name="cert_status">
+      <option value="pending">確認待ち</option><option value="confirmed" {% if form.cert_status == 'confirmed' %}selected{% endif %}>区分確認済み</option>
+      <option value="not_applicable" {% if form.cert_status == 'not_applicable' %}selected{% endif %}>非対象</option></select></label>
+    <label>証憑参照（任意）<input name="cert_evidence_ref" value="{{ form.cert_evidence_ref }}" placeholder="例：仕入先証明書 No.（架空）"></label>
+    <label>備考<input name="note" value="{{ form.note }}"></label>
+  </div>
+  <p class="muted">「区分確認済み」で登録できるのは、仕入先に入荷日時点で有効かつ対象品目を含む証書があり、証憑参照を入力した場合だけです。登録済みの仕入先証書：
+    {% for c in certs if c.holder == 'supplier' %}{{ c.supplier_name }} {{ c.scheme }} {{ c.cert_no }}（{{ c.valid_to }}まで・{{ c.state }}・対象 {{ c.scope_products }}）{% if not loop.last %}／{% endif %}{% endfor %}
+    <a href="{{ url_for('ops.certs') }}">証書の管理</a></p>
+  <div class="actions"><button class="primary big">登録して入荷ロットを発行</button></div>
+</form>
+{% endblock %}

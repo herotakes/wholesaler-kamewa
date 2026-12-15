@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% from "_origin.html" import origin %}
+{% block title %}ロット {{ lot.lot_no }}{% endblock %}
+{% block content %}
+<h1>ロット {{ lot.lot_no }} <span class="tag sea">{{ lot.kind|lotkind }}</span> {% if lot.hold %}<span class="tag ng">保留：{{ lot.hold_reason }}</span>{% endif %}</h1>
+<div class="grid">
+  <div class="card"><div class="muted">品名</div><b>{{ lot.product_name }}</b> {{ lot.product_spec }}</div>
+  <div class="card"><div class="muted">在庫 / 当初</div><div class="count">{{ lot.on_hand_g|kg }} <small>kg</small></div><span class="muted">当初 {{ lot.initial_weight_g|kg }} kg / {{ lot.initial_pieces }}尾</span></div>
+  <div class="card"><div class="muted">割当済 / 割当可能</div><b>{{ lot.allocated_g|kg }}</b> kg / <b>{{ lot.available_g|kg }}</b> kg</div>
+  <div class="card"><div class="muted">認証（検証用）</div><span class="tag {{ 'ok' if lot.cert_status == 'confirmed' and not cert_why else 'warn' }}">{{ lot.cert_status|cert }}</span>
+    <div class="muted">証憑参照：{{ lot.cert_evidence_ref or '—' }}</div>
+    {% if cert %}<div class="muted">証書：{{ cert.scheme }} {{ cert.cert_no }}（{{ cert.valid_to }}まで）</div>{% endif %}
+    {% if lot.cert_status == 'confirmed' and cert_why %}<div style="color:var(--ng)">本日の出荷では認証品として扱えません：{{ cert_why }}</div>{% endif %}</div>
+  <div class="card"><div class="muted">鮮度・保管</div><b>経過 {{ lot.age_days if lot.age_days is not none else '—' }}日</b>
+    <div class="muted">置場：{{ lot.location or '未設定' }}</div></div>
+  <div class="card"><div class="muted">原価</div><b>{{ '{:,.0f}'.format(cost.per_kg) }} 円/kg</b> {% if cost.provisional %}<span class="tag warn">仮</span>{% endif %}
+    <div class="muted">{{ cost.basis }}</div></div>
+</div>
+{% if purchase %}
+<div class="card"><b>産地・荷受情報</b>
+  <div class="form-row muted" style="gap:18px;margin:4px 0 0">
+    <span>産地・海域：{{ purchase.origin_area or '—' }}</span><span>漁獲・収穫日：{{ purchase.catch_date or '—' }}</span>
+    <span>{{ purchase.production or '天然／養殖 未記録' }}</span><span>産地ロット：{{ purchase.source_lot_ref or '—' }}</span>
+    <span>箱・送り状：{{ purchase.box_ref or '—' }}</span><span>入荷時温度：{{ purchase.arrival_temp_c ~ '℃' if purchase.arrival_temp_c else '—' }}</span>
+  </div></div>
+{% endif %}
+{% if lot.kind == 'raw' and lot.available_g > 0 %}
+<div class="actions"><a class="btn primary" href="{{ url_for('main.processing_new', lot=lot.id) }}">このロットを加工に投入</a></div>
+{% endif %}
+
+<h2>出荷先（順方向の追跡）</h2>
+<table>
+  <tr><th>納品先</th><th>納品書</th><th>区分</th><th>経路</th><th>出荷品</th><th class="num">出荷 kg</th><th class="num">尾・箱</th></tr>
+  {% for s in t.shipments %}
+  <tr><td><b>{{ s.destination_name }}</b></td><td><a href="{{ url_for('main.trace_shipment', slip_no=s.slip_no) }}">{{ s.slip_no }}</a></td>
+    <td>{{ s.route }}</td><td>{{ s.path }}</td><td>{{ s.product_name }}<br><span class="muted">出荷ロット {{ s.lot_no }}</span></td>
+    <td class="num">{{ s.weight_g|kg }}</td><td class="num">{{ s.count or '' }}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">まだ出荷はありません</td></tr>{% endfor %}
+</table>
+{% if t.destinations %}<p class="muted">出荷先 {{ t.destinations|length }} 件：{% for d in t.destinations %}{{ d.destination_name }}（{{ d.weight_g|kg }} kg）{% if not loop.last %}、{% endif %}{% endfor %}</p>{% endif %}
+
+{% if t.runs %}
+<h2>加工・副産物・廃棄</h2>
+<table>
+  <tr><th>加工実績</th><th>投入元</th><th class="num">投入 kg</th><th>産出ロット（現在庫）</th><th class="num">廃棄 kg</th><th class="num">歩留まり</th></tr>
+  {% for r in t.runs %}
+  <tr><td><a href="{{ url_for('main.processing_detail', run_id=r.run.id) }}">{{ r.run.run_no }}</a></td><td>{{ r.from_lot }}</td><td class="num">{{ r.input_weight_g|kg }}</td>
+    <td>{% for o in r.run.outputs %}<a href="{{ url_for('main.lot_detail', lot_id=o.lot_id) }}">{{ o.lot_no }}</a> {{ o.kind|lotkind }} {{ o.product_name }} {{ o.weight_g|kg }} kg<br>{% endfor %}</td>
+    <td class="num">{{ r.run.waste_g|kg }}</td><td class="num">{{ '%.1f'|format(r.run.yield_pct) }}%</td></tr>
+  {% endfor %}
+</table>
+<h3>残在庫（このロット由来）</h3>
+<ul>{% for x in t.remaining %}<li>{{ x.lot.lot_no }}（{{ x.lot.kind|lotkind }}・{{ x.lot.product_name }}）在庫 {{ x.lot.on_hand_g|kg }} kg</li>{% endfor %}</ul>
+{% endif %}
+
+<h2>由来（逆方向の追跡）</h2>
+{{ origin(t.origin) }}
+
+<h2>割当</h2>
+<table><tr><th>受注</th><th>明細</th><th class="num">割当 kg</th><th class="num">尾・箱</th><th>状態</th></tr>
+{% for a in allocations %}<tr><td>{{ a.order_no }}</td><td>{{ a.line_no }}</td><td class="num">{{ a.planned_weight_g|kg }}</td><td class="num">{{ a.planned_count }}</td>
+  <td>{{ {'active':'割当中','consumed':'出荷済（消費）','released':'解除'}[a.status] }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">割当はありません</td></tr>{% endfor %}</table>
+
+<h2>在庫移動</h2>
+<table><tr><th>日時</th><th>区分</th><th class="num">増減 kg</th><th>参照</th><th>担当</th></tr>
+{% for mv in movements %}<tr><td class="muted">{{ mv.created_at }}</td>
+  <td>{{ {'receive':'入荷','process_in':'加工投入','process_out':'加工産出','ship':'出荷','adjust':'調整'}[mv.kind] }}{% if mv.kind == 'adjust' %}（{{ {'return':'返品戻し','dispose':'見切り廃棄','stocktake':'棚卸差','purchase_discrepancy':'仕入差異'}.get(mv.ref_type, mv.ref_type) }}）{% endif %}<br><span class="muted">業務日 {{ mv.biz_date or '—' }}</span></td>
+  <td class="num">{{ mv.delta_g|kg }}</td><td>{{ mv.ref_type }} #{{ mv.ref_id }}</td><td>{{ mv.created_by }}</td></tr>{% endfor %}</table>
+
+<h2>保管の操作</h2>
+<div class="grid">
+<form method="post" action="{{ url_for('ops.lot_move', lot_id=lot.id) }}" class="card"><b>置場の移動</b>
+  <div class="form-row"><label>移動先<input name="location" required value="{{ lot.location }}"></label><label>メモ<input name="reason"></label><button>移動</button></div></form>
+<form method="post" action="{{ url_for('ops.lot_stocktake', lot_id=lot.id) }}" class="card"><b>棚卸（実在庫を記録）</b>
+  <div class="form-row"><label>実在庫 kg<input class="kg" name="counted_kg" inputmode="decimal" required></label><label>確認内容<input name="reason" required></label><button>記録</button></div></form>
+<form method="post" action="{{ url_for('ops.lot_dispose', lot_id=lot.id) }}" class="card"><b>見切り・廃棄</b>
+  <div class="form-row"><label>廃棄 kg<input class="kg" name="weight_kg" inputmode="decimal" required></label><label>理由<input name="reason" required placeholder="鮮度落ち など"></label><button class="danger">廃棄</button></div></form>
+</div>
+
+<h2>認証区分・保留の変更</h2>
+<div class="grid">
+<form method="post" action="{{ url_for('main.lot_cert', lot_id=lot.id) }}" class="card">
+  <div class="form-row">
+    <label>認証区分<select name="cert_status">{% for k, v in certs.items() %}<option value="{{ k }}" {% if k == lot.cert_status %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>証憑参照<input name="cert_evidence_ref" value="{{ lot.cert_evidence_ref }}"></label>
+  </div>
+  <div class="form-row"><label>理由<input name="reason" required></label><button>更新</button></div>
+  <p class="muted">「区分確認済み」にできるのは、入荷ロットなら仕入先に入荷日時点で有効な証書（対象品目を含む）がある場合、加工品なら投入ロットがすべて確認済みで自社CoCの範囲内の作業の場合だけです。証憑参照も必須です。検証用の状態管理で、認証ロゴ・実在の認証番号は扱いません。</p>
+</form>
+<form method="post" action="{{ url_for('main.lot_hold', lot_id=lot.id) }}" class="card">
+  <input type="hidden" name="hold" value="{{ '0' if lot.hold else '1' }}">
+  <div class="form-row"><label>理由<input name="reason" required></label>
+    <button class="{{ '' if lot.hold else 'danger' }}">{{ '保留を解除' if lot.hold else '保留にする' }}</button></div>
+</form>
+</div>
+{% include "_history.html" %}
+{% endblock %}

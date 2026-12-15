@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}重複候補{% endblock %}
+{% block content %}
+<h1>同じファイルが登録済みです（重複候補）</h1>
+<div class="problems" style="padding-left:14px">「{{ filename }}」は、内容が完全に同じファイルとして既に取り込まれています。読取は行っていません。</div>
+<table style="margin-top:14px">
+  <tr><th>FAX番号</th><th>ファイル名</th><th>状態</th><th>受注</th><th>受付</th></tr>
+  {% for x in existing %}
+  <tr><td><a href="{{ url_for('fax.review', fax_id=x.id) }}">{{ x.fax_no }}</a></td><td>{{ x.filename }}</td>
+    <td>{{ {'draft':'確認待ち','approved':'承認済','rejected':'却下'}[x.status] }}</td>
+    <td>{% if x.approved_order_id %}<a href="{{ url_for('main.order_detail', order_id=x.approved_order_id) }}">受注を開く</a>{% endif %}</td>
+    <td class="muted">{{ x.uploaded_at }} {{ x.uploaded_by }}</td></tr>
+  {% endfor %}
+</table>
+<div class="actions">
+  <a class="btn primary big" href="{{ url_for('fax.review', fax_id=existing[-1].id) }}">登録済みのFAXを開く</a>
+  <form method="post" action="{{ url_for('fax.upload') }}">
+    <input type="hidden" name="stored_sha" value="{{ sha }}"><input type="hidden" name="filename" value="{{ filename }}">
+    <input type="hidden" name="force" value="1">
+    <button class="danger">別の注文として読み取る（承認時に重複でないことの確認が必要）</button>
+  </form>
+  <a class="btn" href="{{ url_for('fax.index') }}">取り消す</a>
+</div>
+{% endblock %}

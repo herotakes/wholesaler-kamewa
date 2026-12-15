@@ -1,0 +1,9 @@
+{% macro mode_banner(mode, engine, status, error) %}
+{% if mode == 'demo' %}
+<div class="mode demo">{{ engine }}{% if status != 'done' %}<br>{{ error }}{% endif %}</div>
+{% elif mode == 'live' %}
+<div class="mode live">AI-OCR：{{ engine }} で読み取った結果です。必ず原本と照合してください。{% if status == 'failed' %}<br><span style="color:#b3261e">読取に失敗しました：{{ error }}</span>{% endif %}</div>
+{% else %}
+<div class="mode manual">読取なし（手入力）：{{ error or '原本を見て項目を入力してください' }}</div>
+{% endif %}
+{% endmacro %}

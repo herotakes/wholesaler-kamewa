@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}配送{% endblock %}
+{% block content %}
+<h1>配送・受領（納品日 {{ date }}）</h1>
+<form method="get" class="form-row"><input type="date" name="date" value="{{ date }}"> <button class="small">表示</button>
+  <a href="{{ url_for('main.slips') }}">納品書一覧へ</a></form>
+<table>
+  <tr><th>便</th><th>出発・納品予定</th><th>納品書</th><th>納品先</th><th class="num">金額</th><th>状態</th><th>便の変更</th></tr>
+  {% for r in rows %}
+  <tr><td>{{ r.d.route_name if r.d and r.d.route_name else '未設定' }}</td>
+    <td>{% if r.d and r.d.depart_time %}{{ r.d.depart_time }} 発 → {{ r.d.arrive_by }} まで{% endif %}</td>
+    <td><a href="{{ url_for('main.slip', slip_no=r.s.slip_no) }}">{{ r.s.slip_no }}</a></td><td>{{ r.s.destination_name }}</td>
+    <td class="num">{{ r.s.total_amount|yen }}円</td>
+    <td>{% if r.d and r.d.status == 'delivered' %}<span class="tag {{ 'ng' if r.d.late else 'ok' }}">納品済 {{ r.d.received_time }}{{ '（遅延）' if r.d.late }}</span>
+        {% else %}<span class="tag warn">積込済・未納品</span>{% endif %}</td>
+    <td>{% if not r.d or r.d.status != 'delivered' %}<form method="post" action="{{ url_for('ops.slip_route', slip_no=r.s.slip_no) }}" class="small">
+      <select name="route_id">{% for rt in routes %}<option value="{{ rt.id }}" {% if r.d and r.d.route_id == rt.id %}selected{% endif %}>{{ rt.name }}</option>{% endfor %}</select>
+      <button>変更</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">この日の出荷はありません</td></tr>{% endfor %}
+</table>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}受注入力{% endblock %}
+{% block content %}
+<h1>受注入力</h1>
+<form method="post" class="card">
+  <div class="form-row">
+    <label>取引先
+      <select name="customer_id" id="customer" required>
+        <option value="">選択</option>
+        {% for c in m.customers %}<option value="{{ c.id }}" {% if form.customer_id|string == c.id|string %}selected{% endif %}>{{ c.code }} {{ c.name }}</option>{% endfor %}
+      </select></label>
+    <label>納品先
+      <select name="destination_id" id="dest" required>
+        <option value="">選択</option>
+        {% for d in m.destinations %}<option value="{{ d.id }}" data-customer="{{ d.customer_id }}" {% if form.destination_id|string == d.id|string %}selected{% endif %}>{{ d.code }} {{ d.name }}</option>{% endfor %}
+      </select></label>
+    <label>納品日<input type="date" name="delivery_date" value="{{ form.delivery_date }}" required></label>
+    <label>受注経路
+      <select name="channel" required>
+        {% for k, v in [('FAX','FAX'),('WEB','Web'),('TEL','電話')] %}<option value="{{ k }}" {% if form.channel == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select></label>
+    <label>原票参照番号（FAXは必須）<input name="source_ref" value="{{ form.source_ref }}" placeholder="FAX-20261213-0001"></label>
+    <label>備考<input name="note" value="{{ form.note }}"></label>
+  </div>
+  <table>
+    <tr><th>#</th><th>魚種・規格</th><th>数量</th><th>注文単位</th><th>請求単位</th><th>税抜単価（請求単位あたり）</th><th>ルート</th><th>加工指示</th><th>認証指定</th></tr>
+    {% for i in range(6) %}
+    <tr><td>{{ i + 1 }}</td>
+      <td><select name="l{{ i }}_product_id"><option value=""></option>
+        {% for p in m.products if p.form != 'byproduct' %}<option value="{{ p.id }}" {% if form['l%d_product_id'|format(i)]|string == p.id|string %}selected{% endif %}>{{ p.name }}（{{ p.spec }}）</option>{% endfor %}</select></td>
+      <td><input name="l{{ i }}_order_qty" size="5" value="{{ form['l%d_order_qty'|format(i)] }}" inputmode="decimal"></td>
+      <td><select name="l{{ i }}_order_unit">{% for u in ['尾','kg','箱','パック'] %}<option {% if form['l%d_order_unit'|format(i)] == u %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></td>
+      <td><select name="l{{ i }}_billing_unit">{% for u in ['kg','尾','箱','パック'] %}<option {% if form['l%d_billing_unit'|format(i)] == u %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></td>
+      <td><input name="l{{ i }}_unit_price" size="7" value="{{ form['l%d_unit_price'|format(i)] }}" inputmode="numeric"></td>
+      <td><select name="l{{ i }}_route"><option value="whole" {% if form['l%d_route'|format(i)] == 'whole' %}selected{% endif %}>丸魚出荷</option><option value="process" {% if form['l%d_route'|format(i)] == 'process' %}selected{% endif %}>加工</option></select></td>
+      <td><input name="l{{ i }}_process_instruction" value="{{ form['l%d_process_instruction'|format(i)] }}"></td>
+      <td><input type="checkbox" name="l{{ i }}_cert_required" value="1" {% if form['l%d_cert_required'|format(i)] %}checked{% endif %} style="width:26px;height:26px"></td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted">注文数量と請求単位は別管理です。例：「2尾」で受注し、請求単位「kg」を選ぶと出荷時の実測重量で金額を計算します。</p>
+  <div class="actions"><button class="primary big">登録する</button></div>
+</form>
+<script>
+  const cust = document.getElementById('customer'), dest = document.getElementById('dest');
+  function filt() { for (const o of dest.options) { if (!o.value) continue;
+    o.hidden = cust.value && o.dataset.customer !== cust.value; }
+    if (dest.selectedOptions[0] && dest.selectedOptions[0].hidden) dest.value = ''; }
+  cust.addEventListener('change', filt); filt();
+</script>
+{% endblock %}

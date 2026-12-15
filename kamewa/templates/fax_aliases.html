@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}照合マスタ{% endblock %}
+{% block content %}
+<h1>照合マスタ（得意先別の商品略称・単価条件）</h1>
+<p class="muted">FAXの商品名はまず得意先別の略称、次に共通の別名、商品名・魚種名と加工指定の順に照合します。確度が低いものは候補として示し、担当者が選びます。</p>
+<table>
+  <tr><th>得意先</th><th>略称</th><th>商品</th><th>ルート</th><th>加工指示</th></tr>
+  {% for r in rows %}<tr><td>{{ r.customer_name or '（全得意先共通）' }}</td><td><b>{{ r.alias }}</b></td><td>{{ r.product_name }}（{{ r.product_spec }}）</td>
+    <td>{{ r.route|route }}</td><td>{{ r.instruction }}</td></tr>{% endfor %}
+</table>
+<form method="post" class="card form-row" style="margin-top:14px">
+  <label>得意先<select name="customer_id"><option value="">全得意先共通</option>{% for c in m.customers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+  <label>略称<input name="alias" required></label>
+  <label>商品<select name="product_id">{% for p in m.products if p.form != 'byproduct' %}<option value="{{ p.id }}">{{ p.name }}（{{ p.spec }}）</option>{% endfor %}</select></label>
+  <label>ルート<select name="route"><option value="process">加工</option><option value="whole">丸魚出荷</option></select></label>
+  <label>加工指示<input name="instruction"></label>
+  <button class="primary">略称を登録</button>
+</form>
+<h2>単価条件（FAXに単価がない場合の初期値）</h2>
+<table><tr><th>得意先</th><th>商品</th><th>請求単位</th><th class="num">税抜単価</th></tr>
+{% for p in prices %}<tr><td>{{ p.customer_name or '標準' }}</td><td>{{ p.product_name }}</td><td>{{ p.billing_unit }}</td><td class="num">{{ p.unit_price|yen }}円</td></tr>{% endfor %}</table>
+{% endblock %}

@@ -1,0 +1,144 @@
+{
+  "54f1bff757b478c47e4a908bd1854dae25a22e30d606c8c3730cd851f1b640c4": {
+    "file": "fax_A_order.pdf",
+    "label": "架空FAX A：飲食店B・複数明細（得意先略称、尾とkgの混在）",
+    "extraction": {
+      "customer_name": "飲食店B（架空）",
+      "destination_name": null,
+      "delivery_date": null,
+      "delivery_date_text": "12月15日（火）朝",
+      "order_reference": "B-1215-01",
+      "is_correction": false,
+      "corrects_reference": null,
+      "header_issues": [],
+      "lines": [
+        {
+          "raw_text": "B半 2kg 皮付き",
+          "product_text": "B半",
+          "quantity": 2,
+          "quantity_text": "2",
+          "unit_text": "kg",
+          "processing_text": "皮付き",
+          "change_type": null,
+          "issues": []
+        },
+        {
+          "raw_text": "鯛 3尾 丸のまま",
+          "product_text": "鯛",
+          "quantity": 3,
+          "quantity_text": "3",
+          "unit_text": "尾",
+          "processing_text": "丸のまま",
+          "change_type": null,
+          "issues": []
+        },
+        {
+          "raw_text": "ブリ 2尾 丸・kgで請求",
+          "product_text": "ブリ",
+          "quantity": 2,
+          "quantity_text": "2",
+          "unit_text": "尾",
+          "processing_text": "丸・kgで請求",
+          "change_type": null,
+          "issues": []
+        },
+        {
+          "raw_text": "真鯛フィレ 1.5キロ",
+          "product_text": "真鯛フィレ",
+          "quantity": 1.5,
+          "quantity_text": "1.5",
+          "unit_text": "キロ",
+          "processing_text": null,
+          "change_type": null,
+          "issues": []
+        }
+      ]
+    }
+  },
+  "81825540d5adcf73ff9522c543280032e780b4e0d9fd26e52cd8f03f77c8ee60": {
+    "file": "fax_B_order.png",
+    "label": "架空FAX B：割烹D（「ブリ 半身」の候補、判読できない数量、単位「本」）",
+    "extraction": {
+      "customer_name": "割烹D（架空）",
+      "destination_name": null,
+      "delivery_date": null,
+      "delivery_date_text": "12/15",
+      "order_reference": "D-7781",
+      "is_correction": false,
+      "corrects_reference": null,
+      "header_issues": [],
+      "lines": [
+        {
+          "raw_text": "ブリ 半身 1本",
+          "product_text": "ブリ 半身",
+          "quantity": 1,
+          "quantity_text": "1",
+          "unit_text": "本",
+          "processing_text": "半身",
+          "change_type": null,
+          "issues": []
+        },
+        {
+          "raw_text": "マダイ ■尾 丸",
+          "product_text": "マダイ",
+          "quantity": null,
+          "quantity_text": null,
+          "unit_text": "尾",
+          "processing_text": "丸",
+          "change_type": null,
+          "issues": [
+            "数量がにじんで判読できない"
+          ]
+        },
+        {
+          "raw_text": "D切 3kg",
+          "product_text": "D切",
+          "quantity": 3,
+          "quantity_text": "3",
+          "unit_text": "kg",
+          "processing_text": null,
+          "change_type": null,
+          "issues": []
+        }
+      ]
+    }
+  },
+  "4b598508ce6c171667157f29a334340fee7177eec9741f849e85476c3b1b2794": {
+    "file": "fax_C_correction.jpg",
+    "label": "架空FAX C：飲食店B・訂正FAX（B-1215-01 の数量変更と取消）",
+    "extraction": {
+      "customer_name": "飲食店B（架空）",
+      "destination_name": null,
+      "delivery_date": null,
+      "delivery_date_text": "12月15日（火）朝",
+      "order_reference": "B-1215-01-R1",
+      "is_correction": true,
+      "corrects_reference": "B-1215-01",
+      "header_issues": [],
+      "lines": [
+        {
+          "raw_text": "B半 2kg → 3kg 変更",
+          "product_text": "B半",
+          "quantity": 3,
+          "quantity_text": "3",
+          "unit_text": "kg",
+          "processing_text": null,
+          "change_type": "変更",
+          "issues": [
+            "訂正前の数量「2kg」に取消線あり"
+          ]
+        },
+        {
+          "raw_text": "鯛 3尾 → 取消",
+          "product_text": "鯛",
+          "quantity": null,
+          "quantity_text": null,
+          "unit_text": null,
+          "processing_text": null,
+          "change_type": "取消",
+          "issues": []
+        }
+      ]
+    }
+  }
+}

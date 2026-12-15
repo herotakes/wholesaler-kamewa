@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}分荷{% endblock %}
+{% block content %}
+<h1>分荷（注文明細へのロット割当）</h1>
+<p class="muted">1ロットを複数の注文に分ける場合も、1明細に複数ロットを充てる場合も、明細ごとに割当を追加します。</p>
+<table>
+  <tr><th>納品日</th><th>受注</th><th>納品先</th><th>品名</th><th>注文</th><th>ルート</th><th>割当</th><th class="num">割当可能在庫 kg</th><th></th></tr>
+  {% for l in lines %}
+  <tr><td>{{ l.delivery_date }}</td><td><a href="{{ url_for('main.order_detail', order_id=l.order_id) }}">{{ l.order_no }}</a></td><td>{{ l.destination_name }}</td>
+    <td>{{ l.product_name }}{% if l.cert_required %} <span class="tag warn">認証指定</span>{% endif %}</td>
+    <td>{{ l.order_qty }}{{ l.order_unit }}<br><span class="muted">{{ l.billing_unit }}請求 / {{ l.process_instruction }}</span></td>
+    <td>{{ l.route|route }}</td>
+    <td>{% for a in l.allocations %}{{ a.lot_no }} {{ a.planned_weight_g|kg }}kg{% if a.planned_count %} {{ a.planned_count }}{{ l.order_unit if l.order_unit != 'kg' else '' }}{% endif %}<br>{% else %}<span class="tag warn">未割当</span>{% endfor %}</td>
+    <td class="num">{{ l.available_lot_g|kg }}</td>
+    <td><a class="btn small {{ 'primary' if not l.allocations }}" href="{{ url_for('main.line_allocate', line_id=l.id) }}">割当</a></td></tr>
+  {% else %}<tr><td colspan="9" class="muted">未出荷の受注明細はありません</td></tr>{% endfor %}
+</table>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}履歴{% endblock %}
+{% block content %}
+<h1>監査履歴</h1>
+<form method="get" class="form-row">
+  <label>対象<select name="entity" onchange="this.form.submit()"><option value="">すべて</option>
+    {% for e in entities %}<option {% if e == entity %}selected{% endif %}>{{ e }}</option>{% endfor %}</select></label>
+</form>
+<table>
+  <tr><th>#</th><th>日時</th><th>操作者</th><th>対象</th><th>操作</th><th>理由</th><th>原票・参照</th><th>変更前</th><th>変更後</th></tr>
+  {% for h in rows %}
+  <tr><td>{{ h.id }}</td><td class="muted">{{ h.at }}</td><td>{{ h.user }}</td><td>{{ h.entity }} {{ h.entity_id or '' }}</td><td>{{ h.action }}</td>
+    <td>{{ h.reason }}</td><td>{{ h.source_ref }}</td><td class="diff">{{ h.before_json or '' }}</td><td class="diff">{{ h.after_json or '' }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

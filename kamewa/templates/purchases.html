@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}仮仕入・照合{% endblock %}
+{% block content %}
+<h1>仮仕入・入荷・仕入照合</h1>
+<div class="actions" style="margin-bottom:14px">
+  <a class="btn primary big" href="{{ url_for('main.purchase_new') }}">＋ 仮仕入・入荷を登録</a>
+  <a class="btn big" href="{{ url_for('main.purchase_import') }}">確定仕入CSVを取込</a>
+</div>
+
+<h2>仮仕入・入荷ロット</h2>
+<table>
+  <tr><th>仕入番号</th><th>入荷日</th><th>仕入先</th><th>魚種・規格</th><th class="num">尾数</th><th class="num">重量 kg</th><th class="num">仮単価</th>
+    <th>入荷ロット</th><th>状態</th><th>確定明細</th></tr>
+  {% for p in purchases %}
+  <tr><td>{{ p.purchase_no }}</td><td>{{ p.arrival_date }}</td><td>{{ p.supplier_name }}</td><td>{{ p.product_name }}<br><span class="muted">{{ p.product_spec }}</span></td>
+    <td class="num">{{ p.pieces }}</td><td class="num">{{ p.weight_g|kg }}</td><td class="num">{{ p.provisional_unit_price|yen }}円/kg</td>
+    <td><a href="{{ url_for('main.lot_detail', lot_id=p.lot_id) }}">{{ p.lot_no }}</a></td>
+    <td>{% if p.status == 'provisional' %}<span class="tag warn">仮</span>{% elif p.status == 'hold' %}<span class="tag ng">保留</span>{% else %}<span class="tag ok">確定</span>{% endif %}</td>
+    <td>{% if p.external_key %}{{ p.external_key }}<br><span class="muted">{{ p.confirmed_weight_g|kg }}kg / {{ p.confirmed_unit_price|yen }}円</span>{% else %}—{% endif %}</td></tr>
+  {% else %}<tr><td colspan="10" class="muted">仮仕入はありません</td></tr>{% endfor %}
+</table>
+
+<h2>未照合の確定仕入明細</h2>
+<table>
+  <tr><th>外部明細キー</th><th>仕入先</th><th>商品</th><th>入荷日</th><th class="num">重量 kg</th><th class="num">確定単価</th><th>紐づける仮仕入</th></tr>
+  {% for u in unmatched %}
+  <tr><td>{{ u.external_key }}</td><td>{{ u.supplier_name }}</td><td>{{ u.product_name }}</td><td>{{ u.arrival_date }}</td>
+    <td class="num">{{ u.weight_g|kg }}</td><td class="num">{{ u.unit_price|yen }}</td>
+    <td>{% if u.candidates %}<form method="post" action="{{ url_for('main.invoice_match', line_id=u.id) }}" class="small">
+        <select name="purchase_id">{% for c in u.candidates %}<option value="{{ c.id }}">{{ c.purchase_no }}（{{ c.arrival_date }} {{ c.weight_g|kg }}kg / {{ c.lot_no }}）</option>{% endfor %}</select>
+        <button>紐づける</button></form>{% else %}<span class="muted">候補の仮仕入がありません</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">未照合の明細はありません</td></tr>{% endfor %}
+</table>
+
+<h2 id="disc">仕入差異（確認一覧）</h2>
+<p class="muted">価格差・重量差は仕入側の記録です。確定済みの売価・納品書・追跡関係は変更しません。</p>
+<table>
+  <tr><th>仕入</th><th>ロット</th><th>外部明細</th><th>区分</th><th class="num">仮</th><th class="num">確定</th><th>詳細</th><th>状態</th><th></th></tr>
+  {% for x in discrepancies %}
+  {% set is_w = x.kind in ('weight','conflict') %}
+  <tr><td>{{ x.purchase_no }}</td><td><a href="{{ url_for('main.lot_detail', lot_id=x.lot_id) }}">{{ x.lot_no }}</a></td><td>{{ x.external_key }}</td>
+    <td><span class="tag {{ 'ng' if x.kind == 'conflict' else 'warn' }}">{{ x.kind|disckind }}</span></td>
+    <td class="num">{% if is_w %}{{ x.provisional_value|kg }} kg{% elif x.kind == 'price' %}{{ x.provisional_value|yen }}円{% else %}{{ x.provisional_value }}{% endif %}</td>
+    <td class="num">{% if is_w %}{{ x.confirmed_value|kg }} kg{% elif x.kind == 'price' %}{{ x.confirmed_value|yen }}円{% else %}{{ x.confirmed_value }}{% endif %}</td>
+    <td>{{ x.detail }}</td>
+    <td>{% if x.status == 'open' %}<span class="tag ng">未確認</span>{% else %}<span class="tag ok">確認済</span><br><span class="muted">{{ x.resolved_by }} {{ x.resolution_note }}</span>{% endif %}</td>
+    <td>{% if x.status == 'open' %}
+      <form method="post" action="{{ url_for('main.discrepancy_resolve', disc_id=x.id) }}" class="small">
+        <input name="note" placeholder="確認内容・理由" required>
+        {% if x.kind == 'weight' %}<label class="muted"><input type="checkbox" name="adjust" value="1"> 差を在庫に反映</label>{% endif %}
+        <button>確認済みにする</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="9" class="muted">差異はありません</td></tr>{% endfor %}
+</table>
+
+<h2>取込履歴</h2>
+<table><tr><th>日時</th><th>ファイル</th><th>担当</th><th class="num">行数</th><th class="num">スキップ（再取込）</th></tr>
+{% for i in imports %}<tr><td>{{ i.imported_at }}</td><td>{{ i.filename }}</td><td>{{ i.imported_by }}</td><td class="num">{{ i.row_count }}</td><td class="num">{{ i.skipped }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">取込履歴はありません</td></tr>{% endfor %}</table>
+{% endblock %}

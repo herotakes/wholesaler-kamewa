@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}荷札{% endblock %}
+{% block content %}
+<div class="no-print form-row">
+  <h1 style="margin:0">荷札（納品日 {{ date }}・{{ tags|length }}枚）</h1>
+  <form method="get"><input type="date" name="date" value="{{ date }}"> <button class="small">表示</button></form>
+  <button class="primary" onclick="window.print()">印刷</button>
+</div>
+<p class="muted no-print">未出荷の受注明細ごとに1枚。分荷・加工の現物に付け、明細IDで受注行と照合します（デモ表示）。</p>
+<div class="tags">
+{% for t in tags %}
+  <div class="tag-card">
+    <div class="tag-top"><b>{{ t.route_name or '便未設定' }}</b><span>納品 {{ t.delivery_date if t.delivery_date is defined else date }}</span></div>
+    <div class="tag-dest">{{ t.destination_name }}</div>
+    <div class="tag-item">{{ t.product_name }} <small>{{ t.product_spec }}</small></div>
+    <div class="tag-qty">{{ t.order_qty }}{{ t.order_unit }} <small>（{{ t.billing_unit }}請求）</small></div>
+    <div>{{ t.route|route }}{% if t.process_instruction %}：{{ t.process_instruction }}{% endif %}{% if t.cert_required %} ／ <b>認証指定</b>{% endif %}</div>
+    <div class="tag-id">{{ t.order_no }}-{{ t.line_no }} ・ 明細ID {{ t.id }} ・ {{ t.channel|channel }} {{ t.source_ref }}</div>
+  </div>
+{% else %}<p class="muted">荷札の対象はありません。</p>{% endfor %}
+</div>
+{% endblock %}

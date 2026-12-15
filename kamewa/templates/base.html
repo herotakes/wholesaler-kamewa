@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}業務{% endblock %}｜水産仲卸MVP（デモ）</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+<header class="topbar no-print">
+  <a class="brand" href="{{ url_for('main.dashboard') }}">水産仲卸・加工 MVP <span class="demo-badge">デモ・架空データ</span></a>
+  <form method="post" action="{{ url_for('main.set_date') }}" class="inline">
+    <label>業務日 <input type="date" name="business_date" value="{{ g.business_date }}" onchange="this.form.submit()"></label>
+  </form>
+  <form method="post" action="{{ url_for('main.set_user') }}" class="inline">
+    <label>担当者
+      <select name="user" onchange="this.form.submit()">
+        {% for s in g.staff %}<option {% if s == g.user %}selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+  </form>
+</header>
+<nav class="tabs no-print">
+  {% set ep = request.endpoint or '' %}
+  <a href="{{ url_for('main.dashboard') }}" class="{{ 'on' if ep == 'main.dashboard' }}">ホーム</a>
+  <a href="{{ url_for('main.orders') }}" class="{{ 'on' if ep in ('main.orders','main.order_new','main.order_detail','main.order_import') }}">受注</a>
+  <a href="{{ url_for('fax.index') }}" class="{{ 'on' if ep.startswith('fax.') }}">FAX受注</a>
+  <a href="{{ url_for('ops.buying') }}" class="{{ 'on' if ep in ('ops.buying','ops.tags') }}">買付計画</a>
+  <a href="{{ url_for('main.purchases') }}" class="{{ 'on' if 'purchase' in ep or 'discrep' in ep }}">仮仕入・照合</a>
+  <a href="{{ url_for('main.allocation') }}" class="{{ 'on' if ep in ('main.allocation','main.line_allocate') }}">分荷</a>
+  <a href="{{ url_for('main.processing') }}" class="{{ 'on' if 'processing' in ep }}">加工</a>
+  <a href="{{ url_for('main.shipping') }}" class="{{ 'on' if 'shipping' in ep }}">計量・出荷</a>
+  <a href="{{ url_for('main.slips') }}" class="{{ 'on' if 'slip' in ep or ep == 'ops.deliveries' }}">納品書・配送</a>
+  <a href="{{ url_for('main.lots') }}" class="{{ 'on' if ep in ('main.lots','main.lot_detail') }}">在庫・ロット</a>
+  <a href="{{ url_for('main.trace') }}" class="{{ 'on' if 'trace' in ep }}">追跡</a>
+  <a href="{{ url_for('ops.reports') }}" class="{{ 'on' if ep in ('ops.reports','ops.balance','ops.certs') }}">分析・認証</a>
+  <a href="{{ url_for('main.audit') }}" class="{{ 'on' if ep == 'main.audit' }}">履歴</a>
+</nav>
+<main>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+    {% if msgs %}<div class="flashes no-print">
+      {% for cat, m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}
+    </div>{% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

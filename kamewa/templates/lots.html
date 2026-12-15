@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}在庫・ロット{% endblock %}
+{% block content %}
+<h1>在庫・ロット</h1>
+<p class="muted">在庫＝入荷・加工・出荷・調整の移動の合計。割当済み（分荷で引当中）と、出荷・加工で実際に消費した数量を分けて表示します。</p>
+<table>
+  <tr><th>ロット</th><th>区分</th><th>品名</th><th>由来</th><th class="num">当初 kg</th><th class="num">在庫 kg</th><th class="num">割当済 kg</th><th class="num">割当可能 kg</th><th>認証</th><th>保留</th></tr>
+  {% for l in lots %}
+  <tr><td><a href="{{ url_for('main.lot_detail', lot_id=l.id) }}">{{ l.lot_no }}</a></td><td>{{ l.kind|lotkind }}</td>
+    <td>{{ l.product_name }}<br><span class="muted">{{ l.product_spec }}</span></td>
+    <td>{% if l.purchase_no %}{{ l.purchase_no }}<br><span class="muted">{{ l.supplier_name }}</span>{% elif l.source_run_no %}加工 {{ l.source_run_no }}{% endif %}</td>
+    <td class="num">{{ l.initial_weight_g|kg }}</td><td class="num"><b>{{ l.on_hand_g|kg }}</b></td><td class="num">{{ l.allocated_g|kg }}</td>
+    <td class="num">{{ l.available_g|kg }}</td>
+    <td><span class="tag {{ 'ok' if l.cert_status == 'confirmed' else ('warn' if l.cert_status == 'pending' else '') }}">{{ l.cert_status|cert }}</span></td>
+    <td>{% if l.hold %}<span class="tag ng">保留</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="10" class="muted">ロットはありません。仮仕入・入荷を登録してください。</td></tr>{% endfor %}
+</table>
+
+<h2>廃棄実績</h2>
+<table><tr><th>加工実績</th><th>投入ロット</th><th class="num">廃棄 kg</th><th>確定</th></tr>
+{% for w in waste %}<tr><td><a href="{{ url_for('main.processing_detail', run_id=w.id) }}">{{ w.run_no }}</a></td><td>{{ w.input_lots }}</td>
+  <td class="num">{{ w.waste_g|kg }}</td><td class="muted">{{ w.confirmed_at }} {{ w.confirmed_by }}</td></tr>
+{% else %}<tr><td colspan="4" class="muted">廃棄実績はありません</td></tr>{% endfor %}</table>
+{% endblock %}

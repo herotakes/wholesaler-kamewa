@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}納品書 {{ s.slip_no }}{% endblock %}
+{% block content %}
+<div class="actions no-print" style="margin-bottom:12px">
+  <button onclick="window.print()" class="primary">印刷</button>
+  <a class="btn" href="{{ url_for('main.trace_shipment', slip_no=s.slip_no) }}">この納品書から追跡</a>
+  <a class="btn" href="{{ url_for('main.slips') }}">一覧へ</a>
+</div>
+<div class="slip">
+  <div class="watermark">DEMO</div>
+  <h1>納 品 書 <span class="tag ng" style="letter-spacing:0">デモ</span></h1>
+  <div class="form-row" style="justify-content:space-between">
+    <div><div style="font-size:20px"><b>{{ s.customer_name }}</b> 御中</div><div>納品先：{{ s.destination_name }}</div></div>
+    <div style="text-align:right">納品書番号 {{ s.slip_no }}<br>納品日 {{ s.delivery_date }}<br>受注 {{ s.order_no }}（{{ s.channel|channel }}{% if s.source_ref %} {{ s.source_ref }}{% endif %}）<br>
+      <span class="muted">架空の仲卸（検証用）</span></div>
+  </div>
+  <table style="margin-top:16px">
+    <tr><th>#</th><th>品名</th><th>注文</th><th class="num">尾数・箱数</th><th class="num">正味重量 kg</th><th class="num">単価（税抜）</th><th class="num">金額（税抜）</th><th>ロット</th></tr>
+    {% for l in s.lines %}
+    <tr><td>{{ l.line_no }}</td><td>{{ l.product_name }}</td><td>{{ l.order_qty_text }}</td><td class="num">{{ l.count or '' }}</td>
+      <td class="num">{{ l.weight_g|kg }}</td><td class="num">{{ l.unit_price|yen }}円/{{ l.billing_unit }}</td><td class="num">{{ l.amount|yen }}円</td>
+      <td class="muted">{% for x in l.lots %}{{ x.lot_no }}（{{ x.weight_g|kg }}）<br>{% endfor %}</td></tr>
+    {% endfor %}
+  </table>
+  <p class="total">合計（税抜） {{ s.total_amount|yen }}円</p>
+  <p class="muted">検証用デモ帳票です。消費税・インボイス記載事項は含みません。金額は明細ごとに1円未満を四捨五入しています。<br>
+    確定日時 {{ s.confirmed_at }} ／ 確定者 {{ s.confirmed_by }}</p>
+</div>
+
+<div class="no-print" style="max-width:900px;margin:16px auto">
+  <h2>配送・受領</h2>
+  <div class="card">
+    {% if delivery %}
+    <div>便：<b>{{ delivery.route_name or '未設定' }}</b>{% if delivery.depart_time %}（{{ delivery.depart_time }} 発・{{ delivery.arrive_by }} までに納品）{% endif %}
+      ／ 状態：{% if delivery.status == 'delivered' %}<span class="tag {{ 'ng' if delivery.late else 'ok' }}">納品済 {{ delivery.received_time }} 受領者 {{ delivery.received_by }}{{ '（遅延）' if delivery.late }}</span>{% else %}<span class="tag warn">積込済・未納品</span>{% endif %}</div>
+    {% if delivery.status != 'delivered' %}
+    <form method="post" action="{{ url_for('ops.slip_route', slip_no=s.slip_no) }}" class="form-row" style="margin-top:8px">
+      <label>便<select name="route_id">{% for rt in routes %}<option value="{{ rt.id }}" {% if rt.id == delivery.route_id %}selected{% endif %}>{{ rt.name }}（{{ rt.depart_time }}発）</option>{% endfor %}</select></label><button class="small">便を変更</button></form>
+    <form method="post" action="{{ url_for('ops.slip_deliver', slip_no=s.slip_no) }}" class="form-row">
+      <label>受領時刻<input type="time" name="received_time" required></label><label>受領者<input name="received_by"></label>
+      <label>メモ<input name="note"></label><button class="primary">納品（受領）を記録</button></form>
+    {% endif %}
+    {% endif %}
+  </div>
+
+  <h2>返品</h2>
+  <p class="muted">返品は返品伝票で記録し、元の納品書は変更しません。売上CSVではマイナス行として出力します。</p>
+  {% if returns %}
+  <table><tr><th>返品番号</th><th>明細</th><th>ロット</th><th class="num">重量 kg</th><th class="num">数量</th><th class="num">返品額（税抜）</th><th>扱い</th><th>理由</th><th>登録</th></tr>
+  {% for r in returns %}<tr><td>{{ r.return_no }}</td><td>{{ r.line_no }}. {{ r.product_name }}</td><td>{{ r.lot_no }}</td><td class="num">{{ r.weight_g|kg }}</td>
+    <td class="num">{{ r.count or '' }}</td><td class="num">−{{ r.credit_amount|yen }}円</td><td>{{ '在庫に戻す' if r.disposition == 'restock' else '廃棄' }}</td>
+    <td>{{ r.reason }}</td><td class="muted">{{ r.biz_date }} {{ r.created_by }}</td></tr>{% endfor %}</table>
+  {% endif %}
+  {% for l in s.lines %}{% for x in returnable[l.id] if x.left_g > 0 or x.left_count > 0 %}
+  <form method="post" action="{{ url_for('ops.slip_return', slip_no=s.slip_no) }}" class="card form-row">
+    <input type="hidden" name="shipment_line_id" value="{{ l.id }}"><input type="hidden" name="lot_id" value="{{ x.lot_id }}">
+    <div style="min-width:220px"><b>{{ l.line_no }}. {{ l.product_name }}</b><br><span class="muted">ロット {{ x.lot_no }}・返品可能 {{ x.left_g|kg }} kg{% if x.left_count %}・{{ x.left_count }}{% endif %}</span></div>
+    <label>返品 kg<input class="kg" name="weight_kg" inputmode="decimal"></label>
+    <label>数量<input class="cnt" name="count" inputmode="numeric"></label>
+    <label>扱い<select name="disposition"><option value="dispose">廃棄</option><option value="restock">在庫に戻す</option></select></label>
+    <label>理由<input name="reason" required></label><button>返品伝票を作成</button>
+  </form>
+  {% endfor %}{% endfor %}
+</div>
+{% endblock %}

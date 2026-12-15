@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}FAX受注{% endblock %}
+{% block content %}
+<h1>FAX受注（AI-OCR）</h1>
+{% if adapter_error %}
+<div class="mode manual">AI-OCRを使えません：{{ adapter_error }}（原本の保存と手入力での受注化はできます）</div>
+{% elif adapter.mode == 'demo' %}
+<div class="mode demo">現在の読取モード：デモ（APIキー未設定）。同梱の架空FAXだけを、用意済みの想定結果で「読み取ったこと」にします。実際のOCRではありません。<br>
+  実OCRを使うには環境変数 <code>ANTHROPIC_API_KEY</code> を設定して再起動してください（README参照）。</div>
+{% else %}
+<div class="mode live">現在の読取モード：AI-OCR（{{ adapter.engine }}）。アップロードしたPDF・画像を実際に読み取ります。</div>
+{% endif %}
+
+<div class="grid">
+  <form method="post" action="{{ url_for('fax.upload') }}" enctype="multipart/form-data" class="card">
+    <h2 style="margin-top:0">FAX注文書をアップロード</h2>
+    <p class="muted">PDF・PNG・JPEG・TIFF（複数ページ可）・GIF・WebP、20MBまで。元ファイルはそのまま保存します。</p>
+    <div class="form-row"><input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.gif,.webp" required>
+      <button class="primary big">読み取る</button></div>
+  </form>
+  <div class="card">
+    <h2 style="margin-top:0">架空FAXの見本で試す</h2>
+    {% for name, label in samples %}
+    <form method="post" action="{{ url_for('fax.upload') }}" class="form-row" style="margin-bottom:6px">
+      <input type="hidden" name="sample" value="{{ name }}">
+      <button class="small">読み取る</button>
+      <span>{{ label }}<br><span class="muted">{{ name }}</span></span>
+    </form>
+    {% endfor %}
+  </div>
+</div>
+
+<h2>読取済みFAX</h2>
+<table>
+  <tr><th>FAX番号</th><th>ファイル</th><th>読取</th><th>得意先</th><th>注文書No.</th><th class="num">明細</th><th>状態</th><th>受注</th><th>受付</th></tr>
+  {% for x in faxes %}
+  <tr><td><a href="{{ url_for('fax.review', fax_id=x.id) }}">{{ x.fax_no }}</a>{% if x.is_correction %} <span class="tag warn">訂正FAX</span>{% endif %}
+      {% if x.duplicates %}<br><span class="tag ng">重複候補 {{ x.duplicates|map(attribute='fax_no')|join('、') }}</span>{% endif %}</td>
+    <td>{{ x.filename }}</td>
+    <td>{% if x.ocr_mode == 'demo' %}<span class="tag warn">デモ読取</span>{% elif x.ocr_mode == 'live' %}<span class="tag sea">AI-OCR</span>{% else %}<span class="tag">手入力</span>{% endif %}
+      {% if x.ocr_status == 'failed' %}<span class="tag ng">失敗</span>{% endif %}</td>
+    <td>{{ x.customer_name or x.customer_text or '—' }}</td><td>{{ x.fax_ref or '—' }}{% if x.corrects_ref %}<br><span class="muted">訂正元 {{ x.corrects_ref }}</span>{% endif %}</td>
+    <td class="num">{{ x.line_count }}</td>
+    <td>{% if x.status == 'approved' %}<span class="tag ok">承認済</span><br><span class="muted">{{ x.approved_by }}</span>{% elif x.status == 'rejected' %}<span class="tag">却下</span>{% else %}<span class="tag warn">確認待ち</span>{% endif %}</td>
+    <td>{% if x.approved_order_no %}<a href="{{ url_for('main.order_detail', order_id=x.approved_order_id) }}">{{ x.approved_order_no }}</a>
+        {% elif x.correction_order_no and x.status == 'approved' %}<a href="{{ url_for('main.order_detail', order_id=x.correction_of_order_id) }}">{{ x.correction_order_no }}</a>（訂正）{% endif %}</td>
+    <td class="muted">{{ x.uploaded_at }}<br>{{ x.uploaded_by }}</td></tr>
+  {% else %}<tr><td colspan="9" class="muted">まだFAXはありません</td></tr>{% endfor %}
+</table>
+<p><a href="{{ url_for('fax.aliases') }}">得意先別の商品略称・単価条件（照合マスタ）を見る</a></p>
+{% endblock %}

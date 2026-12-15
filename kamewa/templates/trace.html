@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}追跡{% endblock %}
+{% block content %}
+<h1>追跡</h1>
+<form method="get" class="card form-row">
+  <label style="flex:1">納品書番号・ロット番号・受注番号・仕入番号<input name="q" placeholder="例：DN-20261214-001 / R-20261214-001" autofocus></label>
+  <button class="primary big">追跡する</button>
+</form>
+<div class="grid">
+  <div class="card"><h2 style="margin-top:0">納品書から遡る</h2>
+    <ul>{% for s in slips %}<li><a href="{{ url_for('main.trace_shipment', slip_no=s.slip_no) }}">{{ s.slip_no }}</a> {{ s.destination_name }}</li>{% else %}<li class="muted">納品書はまだありません</li>{% endfor %}</ul></div>
+  <div class="card"><h2 style="margin-top:0">原料ロットから出荷先へ</h2>
+    <ul>{% for l in raw_lots %}<li><a href="{{ url_for('main.lot_detail', lot_id=l.id) }}">{{ l.lot_no }}</a> {{ l.product_name }} {{ l.supplier_name }}</li>{% else %}<li class="muted">入荷ロットはまだありません</li>{% endfor %}</ul></div>
+</div>
+{% endblock %}

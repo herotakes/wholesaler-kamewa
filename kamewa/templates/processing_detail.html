@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}加工 {{ run.run_no }}{% endblock %}
+{% block content %}
+<h1>加工実績 {{ run.run_no }} {% if run.status == 'confirmed' %}<span class="tag ok">確定</span>{% else %}<span class="tag warn">下書き</span>{% endif %}</h1>
+<div class="grid">
+  <div class="card"><div class="muted">投入</div><div class="count">{{ run.input_g|kg }}</div></div>
+  <div class="card"><div class="muted">製品</div><div class="count">{{ run.product_g|kg }}</div><span class="muted">歩留まり {{ '%.1f'|format(run.yield_pct) }}%</span></div>
+  <div class="card"><div class="muted">副産物</div><div class="count">{{ run.byproduct_g|kg }}</div></div>
+  <div class="card"><div class="muted">廃棄</div><div class="count">{{ run.waste_g|kg }}</div></div>
+  <div class="card"><div class="muted">差（投入−産出−副産物−廃棄）</div><div class="count" style="color:{{ '#1d7a46' if run.variance_g == 0 else '#b3261e' }}">{{ run.variance_g|kg }}</div>
+    <span class="muted">理由：{{ run.variance_reason or '—' }}</span></div>
+</div>
+<p class="muted">加工指示：{{ run.instruction }} ／ 作業区分：{{ run.operation or '—' }} ／ 加工担当：{{ run.operator or run.created_by }} ／ 加工時間：{{ run.labor_minutes }}分</p>
+<h2>投入</h2>
+<table><tr><th>ロット</th><th>品名</th><th class="num">投入 kg</th><th>認証</th></tr>
+{% for i in run.inputs %}<tr><td><a href="{{ url_for('main.lot_detail', lot_id=i.lot_id) }}">{{ i.lot_no }}</a>{% if i.hold %} <span class="tag ng">保留</span>{% endif %}</td><td>{{ i.product_name }}</td><td class="num">{{ i.weight_g|kg }}</td><td>{{ i.cert_status|cert }}</td></tr>{% endfor %}</table>
+<h2>産出</h2>
+<table><tr><th>区分</th><th>品名</th><th class="num">産出 kg</th><th>発行ロット</th></tr>
+{% for o in run.outputs %}<tr><td>{{ o.kind|lotkind }}</td><td>{{ o.product_name }}</td><td class="num">{{ o.weight_g|kg }}</td>
+  <td>{% if o.lot_id %}<a href="{{ url_for('main.lot_detail', lot_id=o.lot_id) }}">{{ o.lot_no }}</a>{% else %}<span class="muted">確定時に発行</span>{% endif %}</td></tr>{% endfor %}</table>
+
+{% if run.status == 'draft' %}
+{% if run.variance_g != 0 and not run.variance_reason %}<div class="problems" style="margin-top:14px">投入と産出の合計に {{ run.variance_g|kg }} kg の差があり、理由が未記録です。このままでは確定できません（下書きを削除して再登録してください）。</div>{% endif %}
+<div class="actions">
+  <form method="post" action="{{ url_for('main.processing_confirm', run_id=run.id) }}"><button class="primary big">加工実績を確定（原料在庫を減らし製品ロットを発行）</button></form>
+  <form method="post" action="{{ url_for('main.processing_delete', run_id=run.id) }}"><button class="danger">下書きを削除</button></form>
+</div>
+{% endif %}
+{% include "_history.html" %}
+{% endblock %}

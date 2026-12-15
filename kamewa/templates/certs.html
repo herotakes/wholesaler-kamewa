@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}認証証書{% endblock %}
+{% block content %}
+<h1>認証証書（CoC・検証用）</h1>
+{% include "_analysis_nav.html" %}
+<p class="muted">仕入先の証書（制度・番号・有効期間・対象品目）と自社CoC（対象作業）を登録します。ロットを「区分確認済み」にするとき、および認証指定の注文を出荷するときに、納品日時点の有効性と範囲をサーバー側で照合します。期限切れ・一時停止・対象外では確認済みにも出荷にもできません。
+<b>検証では架空の証書番号を使い、認証ロゴ・実在の認証番号は扱いません。</b>認証の有効性判断は、該当する機関・証書で確認してください。</p>
+<table>
+  <tr><th>保有者</th><th>制度</th><th>証書番号</th><th>有効期間</th><th>対象品目</th><th>対象作業（自社）</th><th>状態</th><th></th></tr>
+  {% for c in certs %}
+  <tr><td>{{ '自社' if c.holder == 'self' else c.supplier_name }}</td><td>{{ c.scheme }}</td><td>{{ c.cert_no }}</td>
+    <td>{{ c.valid_from }} 〜 {{ c.valid_to }}{% if c.state == '有効' and c.days_left is not none and c.days_left <= 60 %}<br><span class="tag warn">残り{{ c.days_left }}日</span>{% endif %}</td>
+    <td>{{ c.scope_products }}</td><td>{{ c.scope_operations or '—' }}</td>
+    <td><span class="tag {{ 'ok' if c.state == '有効' else 'ng' }}">{{ c.state }}</span></td>
+    <td><form method="post" action="{{ url_for('ops.cert_suspend', cert_id=c.id) }}" class="small">
+      <input type="hidden" name="suspended" value="{{ '0' if c.suspended else '1' }}"><input name="reason" placeholder="理由" required>
+      <button class="{{ '' if c.suspended else 'danger' }}">{{ '停止解除' if c.suspended else '一時停止' }}</button></form></td></tr>
+  {% endfor %}
+</table>
+<form method="post" class="card" style="margin-top:14px">
+  <h2 style="margin-top:0">証書を登録</h2>
+  <div class="form-row">
+    <label>保有者<select name="holder"><option value="supplier">仕入先</option><option value="self">自社</option></select></label>
+    <label>仕入先<select name="supplier_id"><option value=""></option>{% for s in m.suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+    <label>制度<select name="scheme"><option>MEL</option><option>MSC</option><option>ASC</option></select></label>
+    <label>証書番号（架空）<input name="cert_no" required placeholder="DEMO-..."></label>
+    <label>有効期間<input type="date" name="valid_from" required></label><label>〜<input type="date" name="valid_to" required></label>
+  </div>
+  <div class="form-row">
+    <label>対象品目（商品コード、カンマ区切り。* は全品目）<input name="scope_products" value="*"></label>
+    <label>対象作業（自社のみ。例：卸し,内臓処理,フィレ,切り身）<input name="scope_operations"></label>
+    <button class="primary">登録</button>
+  </div>
+</form>
+{% endblock %}

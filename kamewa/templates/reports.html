@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}粗利・指標{% endblock %}
+{% block content %}
+{% macro pct(v) %}{{ '%.1f'|format(v) ~ '%' if v is not none else '—' }}{% endmacro %}
+<h1>粗利・指標（納品日 {{ f }} 〜 {{ t }}）</h1>
+{% include "_analysis_nav.html" %}
+
+<h2>売上・原価・粗利（税抜・返品控除後）</h2>
+<div class="grid">
+  <div class="card"><div class="muted">売上</div><div class="count">{{ m.total.sales|yen }}<small>円</small></div><span class="muted">返品 {{ m.total.returns|yen }}円を控除</span></div>
+  <div class="card"><div class="muted">原価</div><div class="count">{{ m.total.cost|yen }}<small>円</small></div></div>
+  <div class="card"><div class="muted">粗利（率）</div><div class="count">{{ m.total.margin|yen }}<small>円</small></div><span class="muted">{{ pct(m.total.rate) }}</span></div>
+</div>
+<p class="muted">原価＝出荷ロットの原価（入荷は仕入単価、加工品は投入原料＋加工人件費を製品重量で配分、副産物は0円）。仕入確定前は仮単価で計算し「仮」と表示します。確定仕入が届くと原価だけが更新され、確定済みの売上は変わりません。</p>
+<div class="grid">
+  {% for title, rows in [('顧客別', m.by_customer), ('魚種・商品別', m.by_product)] %}
+  <div><h3>{{ title }}</h3>
+  <table><tr><th>{{ '顧客' if loop.first else '商品' }}</th><th class="num">売上</th><th class="num">原価</th><th class="num">粗利</th><th class="num">粗利率</th></tr>
+  {% for r in rows %}<tr><td>{{ r.name }}{% if r.provisional %} <span class="tag warn">仮</span>{% endif %}</td><td class="num">{{ r.sales|yen }}</td>
+    <td class="num">{{ r.cost|yen }}</td><td class="num">{{ r.margin|yen }}</td><td class="num">{{ pct(r.rate) }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">出荷はありません</td></tr>{% endfor %}</table></div>
+  {% endfor %}
+</div>
+
+<h2>現場で測る指標（資料 p.6）</h2>
+<table>
+  <tr><th>指標</th><th class="num">値</th><th>内訳</th></tr>
+  <tr><td>欠品率</td><td class="num">{{ pct(k.shortage.rate) }}</td><td class="muted">欠品 {{ k.shortage.count }} ／ 対象明細 {{ k.lines }}（顧客都合の取消は除く）</td></tr>
+  <tr><td>代替率</td><td class="num">{{ pct(k.substitution.rate) }}</td><td class="muted">代替品で出荷 {{ k.substitution.count }} 明細</td></tr>
+  <tr><td>仮・確定仕入の単価差（平均）</td><td class="num">{{ pct(k.price_gap.avg_pct) }}</td><td class="muted">単価差 {{ k.price_gap.count }} 件 ／ 照合済み仕入 {{ k.price_gap.confirmed }} 件
+    {% for d in k.price_gap["items"] %}・{{ d.purchase_no }} {{ d.provisional_value|yen }}→{{ d.confirmed_value|yen }}円/kg {% endfor %}</td></tr>
+  <tr><td>再計量率</td><td class="num">{{ pct(k.reweigh.rate) }}</td><td class="muted">再計量 {{ k.reweigh.count }} 回 ／ 計量した割当 {{ k.reweigh.weighed }}</td></tr>
+  <tr><td>返品率（金額）</td><td class="num">{{ pct(k.returns.rate) }}</td><td class="muted">返品 {{ k.returns.count }} 件・{{ k.returns.amount|yen }}円</td></tr>
+  <tr><td>納品遅延率</td><td class="num">{{ pct(k.late.rate) }}</td><td class="muted">遅延 {{ k.late.count }} ／ 納品済 {{ k.late.delivered }}（便の納品予定時刻と受領時刻で判定）</td></tr>
+</table>
+
+<h3>歩留まり・加工人時（担当・商品別）</h3>
+<table><tr><th>加工担当</th><th>製品</th><th class="num">回数</th><th class="num">投入 kg</th><th class="num">製品 kg</th><th class="num">歩留まり</th><th class="num">廃棄 kg</th><th class="num">加工時間</th><th class="num">投入 kg/時</th></tr>
+{% for y in k.yields %}<tr><td>{{ y.operator }}</td><td>{{ y.product }}</td><td class="num">{{ y.runs }}</td><td class="num">{{ y.input_g|kg }}</td>
+  <td class="num">{{ y.product_g|kg }}</td><td class="num">{{ pct(y.yield) }}</td><td class="num">{{ y.waste_g|kg }}</td><td class="num">{{ y.minutes }}分</td>
+  <td class="num">{{ '%.1f'|format(y.kg_per_hour) if y.kg_per_hour else '—' }}</td></tr>
+{% else %}<tr><td colspan="9" class="muted">確定済みの加工実績はありません</td></tr>{% endfor %}</table>
+
+<h2>FAX受注のOCR精度と処理時間（資料 p.26）</h2>
+<p class="muted">承認済みFAXの各明細で、読取直後の提案値と承認値が一致した割合。処理時間はアップロードから承認まで（担当者の確認・修正を含む）。デモ読取は想定結果のため、精度の評価には使えません。</p>
+<table><tr><th>読取</th><th class="num">FAX</th><th class="num">明細</th><th class="num">修正した明細</th>
+  {% for lbl in ['商品（魚種・規格）','数量','単位','加工指示'] %}<th class="num">{{ lbl }}</th>{% endfor %}<th class="num">平均処理時間</th></tr>
+{% for mode, o in ocr.items() %}<tr><td>{{ {'live':'AI-OCR（実OCR）','demo':'デモ読取（参考外）','manual':'手入力'}[mode] }}</td>
+  <td class="num">{{ o.docs }}</td><td class="num">{{ o.lines }}</td><td class="num">{{ o.edited_lines }}</td>
+  {% for f2 in o.fields %}<td class="num">{{ pct(f2.rate) }}</td>{% endfor %}
+  <td class="num">{{ '%.1f'|format(o.avg_minutes) ~ '分' if o.avg_minutes is not none else '—' }}</td></tr>
+{% else %}<tr><td colspan="9" class="muted">承認済みのFAXはありません</td></tr>{% endfor %}</table>
+
+<h2>残品・繰越（業務日より前の在庫）</h2>
+<table><tr><th>ロット</th><th>品名</th><th class="num">経過日数</th><th class="num">在庫 kg</th><th class="num">割当可能 kg</th><th>置場</th></tr>
+{% for l in leftovers %}<tr><td><a href="{{ url_for('main.lot_detail', lot_id=l.id) }}">{{ l.lot_no }}</a></td><td>{{ l.product_name }}</td>
+  <td class="num">{{ l.age_days }}日</td><td class="num">{{ l.on_hand_g|kg }}</td><td class="num">{{ l.available_g|kg }}</td><td>{{ l.location or '—' }}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">残品はありません</td></tr>{% endfor %}</table>
+{% endblock %}

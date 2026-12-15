@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}加工実績登録{% endblock %}
+{% block content %}
+<h1>加工実績登録</h1>
+<form method="post" class="card" oninput="calc()">
+  <h2>投入（原料ロット）</h2>
+  {% for i in range(3) %}
+  <div class="form-row">
+    <label>投入元ロット<select name="in{{ i }}_lot_id"><option value=""></option>
+      {% for l in lots %}<option value="{{ l.id }}" {% if form['in%d_lot_id'|format(i)]|string == l.id|string %}selected{% endif %}>{{ l.lot_no }} {{ l.product_name }}（割当可能 {{ l.available_g|kg }} kg）</option>{% endfor %}</select></label>
+    <label>投入量 kg<input class="kg in" name="in{{ i }}_kg" inputmode="decimal" value="{{ form['in%d_kg'|format(i)] }}"></label>
+  </div>
+  {% endfor %}
+  <h2>産出（製品・副産物）</h2>
+  {% for i in range(4) %}
+  <div class="form-row">
+    <label>区分<select name="out{{ i }}_kind">
+      <option value="product" {% if form['out%d_kind'|format(i)] != 'byproduct' and i != 1 %}selected{% endif %}>製品</option>
+      <option value="byproduct" {% if form['out%d_kind'|format(i)] == 'byproduct' or (i == 1 and not form['out%d_kind'|format(i)]) %}selected{% endif %}>副産物</option></select></label>
+    <label>品名<select name="out{{ i }}_product_id"><option value=""></option>
+      {% for p in m.products if p.form in ('product','byproduct') %}<option value="{{ p.id }}" {% if form['out%d_product_id'|format(i)]|string == p.id|string %}selected{% endif %}>{{ p.name }}（{{ p.spec }}）</option>{% endfor %}</select></label>
+    <label>産出量 kg<input class="kg out" name="out{{ i }}_kg" inputmode="decimal" value="{{ form['out%d_kg'|format(i)] }}"></label>
+    <label>数量（任意）<input class="cnt" name="out{{ i }}_pieces" inputmode="numeric" value="{{ form['out%d_pieces'|format(i)] }}"></label>
+  </div>
+  {% endfor %}
+  <h2>廃棄・差</h2>
+  <div class="form-row">
+    <label>廃棄量 kg<input class="kg out" name="waste_kg" inputmode="decimal" value="{{ form.waste_kg }}"></label>
+    <div><div class="muted">投入 − 産出 − 廃棄</div><div class="count" id="variance">0.000</div></div>
+    <label style="flex:1">差の理由（差がある場合は必須）<input name="variance_reason" value="{{ form.variance_reason }}" placeholder="例：解凍ドリップ、計量誤差"></label>
+  </div>
+  <h2>作業記録</h2>
+  <div class="form-row">
+    <label>作業区分（自社CoCの対象作業と照合）<select name="operation">{% for o in ops %}<option {% if form.operation == o %}selected{% endif %}>{{ o }}</option>{% endfor %}</select></label>
+    <label>加工担当<select name="operator">{% for s in g.staff %}<option {% if (form.operator or g.user) == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+    <label>加工時間（分）<input class="cnt" name="labor_minutes" inputmode="numeric" value="{{ form.labor_minutes or '' }}" placeholder="0"></label>
+  </div>
+  <div class="form-row"><label style="flex:1">加工指示・メモ<input name="instruction" value="{{ form.instruction or 'フィレ（皮付き・骨抜き）' }}"></label></div>
+  <div class="actions"><button class="primary big">下書き保存して確認へ</button></div>
+</form>
+<script>
+function v(sel){let t=0;document.querySelectorAll(sel).forEach(e=>{const n=parseFloat(e.value);if(!isNaN(n))t+=Math.round(n*1000)});return t}
+function calc(){const d=v('input.in')-v('input.out');const el=document.getElementById('variance');
+  el.textContent=(d/1000).toFixed(3);el.style.color=d===0?'#1d7a46':'#b3261e'}
+calc();
+</script>
+{% endblock %}

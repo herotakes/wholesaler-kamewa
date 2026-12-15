@@ -1,0 +1,8 @@
+<div class="actions no-print" style="margin:0 0 12px">
+  <a class="btn small {{ 'primary' if request.endpoint == 'ops.reports' }}" href="{{ url_for('ops.reports', **({'from': f, 'to': t} if f is defined else {})) }}">粗利・指標</a>
+  <a class="btn small {{ 'primary' if request.endpoint == 'ops.balance' }}" href="{{ url_for('ops.balance', **({'from': f, 'to': t} if f is defined else {})) }}">数量収支（区分別）</a>
+  <a class="btn small {{ 'primary' if request.endpoint == 'ops.certs' }}" href="{{ url_for('ops.certs') }}">認証証書</a>
+  {% if f is defined %}
+  <form method="get" class="inline"> 期間 <input type="date" name="from" value="{{ f }}"> 〜 <input type="date" name="to" value="{{ t }}"> <button class="small">集計</button></form>
+  {% endif %}
+</div>

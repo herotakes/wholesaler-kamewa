@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}受注CSV取込{% endblock %}
+{% block content %}
+<h1>受注CSV取込</h1>
+{% if not preview %}
+<div class="card">
+  <p>FAX・Web・電話で受けた受注をCSVで取り込みます。FAXは「FAX参照番号」に元伝票の番号を入れてください。同じ受注キーは二重登録されません。</p>
+  <form method="post" enctype="multipart/form-data" class="form-row">
+    <label>CSVファイル（UTF-8 / Shift_JIS）<input type="file" name="file" accept=".csv"></label>
+    <button>プレビュー</button>
+  </form>
+  <form method="post" class="actions"><button name="use_sample" value="1" class="primary">同梱の見本CSV（orders_sample.csv）でプレビュー</button></form>
+</div>
+{% else %}
+{% if errors %}<ul class="problems">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+<table>
+  <tr><th>受注キー</th><th>経路</th><th>原票参照</th><th>取引先・納品先</th><th>納品日</th><th>明細</th><th>取込</th></tr>
+  {% for gp in preview %}
+  <tr><td>{{ gp.key }}</td><td>{{ gp.channel|channel }}</td><td>{{ gp.source_ref }}</td><td>{{ gp.customer_name }}<br>{{ gp.destination_name }}</td>
+    <td>{{ gp.delivery_date }}</td>
+    <td>{% for l in gp.lines %}{{ l.product_name }} {{ l.order_qty }}{{ l.order_unit }}（{{ l.billing_unit }}請求 {{ l.unit_price }}円）{{ l.route|route }}<br>{% endfor %}</td>
+    <td>{% if gp.duplicate %}<span class="tag">取込済み・スキップ</span>{% else %}<span class="tag ok">新規</span>{% endif %}</td></tr>
+  {% endfor %}
+</table>
+<form method="post" class="actions">
+  <input type="hidden" name="csv_text" value="{{ csv_text }}"><input type="hidden" name="filename" value="{{ filename }}">
+  <button name="commit" value="1" class="primary big" {% if errors %}disabled{% endif %}>この内容で登録</button>
+  <a class="btn" href="{{ url_for('main.order_import') }}">やり直す</a>
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}計量・出荷 {{ o.order_no }}{% endblock %}
+{% block content %}
+<h1>計量・出荷：{{ o.destination_name }} <span class="muted">{{ o.order_no }} / 納品日 {{ o.delivery_date }}</span></h1>
+{% if pv.shipped %}
+<div class="okbox">出荷確定済み：納品書 <a href="{{ url_for('main.slip', slip_no=o.shipment.slip_no) }}">{{ o.shipment.slip_no }}</a>（明細は変更できません）</div>
+{% endif %}
+
+{% for line in pv.lines %}
+{% set cu = line.order_unit if line.order_unit != 'kg' else ('' if line.billing_unit == 'kg' else line.billing_unit) %}
+<div class="card">
+  <h2 style="margin-top:0">{{ line.line_no }}. {{ line.product_name }} <span class="muted">{{ line.product_spec }}</span>
+    {% if line.cert_required %}<span class="tag warn">認証指定</span>{% endif %}</h2>
+  <div class="muted">注文 {{ line.order_qty }}{{ line.order_unit }} ／ 請求単位 {{ line.billing_unit }} ／ 単価 {{ line.unit_price|yen }}円/{{ line.billing_unit }} ／ {{ line.route|route }} {{ line.process_instruction }}</div>
+  {% for a in line.active_allocations %}
+  <div class="weigh-card">
+    <div class="form-row">
+      <div style="min-width:240px">ロット <b><a href="{{ url_for('main.lot_detail', lot_id=a.lot_id) }}">{{ a.lot_no }}</a></b>
+        {% if a.substitute_reason %}<span class="tag warn">代替品：{{ a.lot_product_name }}</span>{% endif %}
+        <span class="tag {{ 'ok' if a.cert_status == 'confirmed' else 'warn' }}">{{ a.cert_status|cert }}</span>{% if a.hold %}<span class="tag ng">保留</span>{% endif %}<br>
+        <span class="muted">割当 {{ a.planned_weight_g|kg }} kg{% if a.planned_count %} / {{ a.planned_count }}{{ cu }}{% endif %}</span></div>
+      <div><div class="muted">記録済み正味重量</div>
+        {% if a.weighing %}<div class="value">{{ a.weighing.net_weight_g|kg }} kg{% if a.weighing.count %} ／ {{ a.weighing.count }}{{ cu }}{% endif %}</div>
+          {% if a.weighing.tare_g %}<span class="muted">総重量 {{ a.weighing.gross_g|kg }} − 風袋 {{ a.weighing.tare_g|kg }}</span><br>{% endif %}
+          <span class="muted">{{ '模擬はかり' if a.weighing.method == 'simulated' else '手入力' }} {{ a.weighing.created_at }} {{ a.weighing.created_by }}</span>
+        {% else %}<span class="tag ng">未計量</span>{% endif %}</div>
+    </div>
+    {% if not pv.shipped and a.status == 'active' %}
+    <div class="form-row">
+      <form method="post" action="{{ url_for('main.weigh', alloc_id=a.id) }}" class="form-row" style="margin:0" oninput="this.querySelector('.net').textContent=((Math.round(parseFloat(this.gross_kg.value||0)*1000)-Math.round(parseFloat(this.tare_kg.value||0)*1000))/1000).toFixed(3)">
+        <label>総重量 kg<input class="kg" name="gross_kg" inputmode="decimal" value="{{ ((a.weighing.gross_g or a.weighing.net_weight_g)|kg) if a.weighing else '' }}" required></label>
+        <label>風袋 kg<input class="kg" name="tare_kg" inputmode="decimal" value="{{ (a.weighing.tare_g|kg) if a.weighing else '0.000' }}"></label>
+        <div><div class="muted">正味 kg</div><div class="value net">{{ a.weighing.net_weight_g|kg if a.weighing else '0.000' }}</div></div>
+        <label>尾数・箱数<input class="cnt" name="count" inputmode="numeric" value="{{ a.weighing.count if a.weighing else (a.planned_count or '') }}"></label>
+        <button class="primary big">計量値を記録</button>
+      </form>
+      <form method="post" action="{{ url_for('main.weigh_simulate', alloc_id=a.id) }}" style="margin:0"><button class="big">模擬はかりで計量</button></form>
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  <div class="form-row" style="justify-content:flex-end">
+    <div class="muted">納品書へ引継：正味 <b>{{ line.weight_g|kg }} kg</b> {% if line.count %}（{{ line.count }}{{ cu }}）{% endif %} × {{ line.unit_price|yen }}円/{{ line.billing_unit }} ＝</div>
+    <div class="value" style="font-size:24px;font-weight:700">{{ line.amount|yen }}円</div>
+  </div>
+  {% set ck = checks[line.id] %}
+  <div class="form-row" style="justify-content:flex-end;gap:16px">
+    <span class="muted">原価見込 {{ ck.cost|yen }}円{% if ck.provisional %}（仮仕入単価）{% endif %} ／ 粗利 {{ ck.margin|yen }}円{% if ck.rate is not none %}（{{ '%.1f'|format(ck.rate) }}%）{% endif %}</span>
+  </div>
+  {% if not pv.shipped and line.status == 'open' %}
+  <form method="post" action="{{ url_for('ops.reprice', line_id=line.id) }}" class="form-row small" style="justify-content:flex-end">
+    <label>値決め・値直し：単価（円/{{ line.billing_unit }}）<input name="unit_price" value="{{ line.unit_price }}" size="7" inputmode="numeric"></label>
+    <label>理由<input name="reason" required placeholder="当日相場 など"></label><button>単価を変更</button>
+  </form>
+  {% endif %}
+  {% if not line.active_allocations and not pv.shipped %}<a class="btn" href="{{ url_for('main.line_allocate', line_id=line.id) }}">分荷へ</a>{% endif %}
+</div>
+{% endfor %}
+
+{% if not pv.shipped %}
+<div class="card">
+  <div class="form-row" style="justify-content:space-between">
+    <div class="total" style="font-size:24px;font-weight:700">合計（税抜・デモ） {{ pv.total|yen }}円</div>
+    <form method="post" action="{{ url_for('main.shipping_confirm', order_id=o.id) }}">
+      <button class="primary big" {% if not pv.can_confirm %}disabled{% endif %}>出荷確定・納品書発行</button>
+    </form>
+  </div>
+  {% if pv.problems %}<p><b>出荷確定できない理由：</b></p><ul class="problems">{% for p in pv.problems %}<li>{{ p }}</li>{% endfor %}</ul>
+  {% else %}<div class="okbox">割当・計量・在庫・認証のチェックはすべて通過しています。</div>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

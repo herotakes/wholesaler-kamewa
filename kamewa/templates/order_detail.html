@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}受注 {{ o.order_no }}{% endblock %}
+{% block content %}
+<h1>受注 {{ o.order_no }}
+  {% if o.status == 'shipped' %}<span class="tag ok">出荷済</span>{% elif o.status == 'cancelled' %}<span class="tag">取消</span>{% else %}<span class="tag sea">受付</span>{% endif %}</h1>
+<div class="card">
+  <div class="form-row">
+    <div><div class="muted">取引先</div>{{ o.customer_name }}</div>
+    <div><div class="muted">納品先</div>{{ o.destination_name }}</div>
+    <div><div class="muted">納品日</div>{{ o.delivery_date }}</div>
+    <div><div class="muted">受注経路</div>{{ o.channel|channel }}</div>
+    <div><div class="muted">原票参照</div>{{ o.source_ref or '—' }}</div>
+    <div><div class="muted">受付</div>{{ o.created_at }} {{ o.created_by }}</div>
+  </div>
+  {% if o.note %}<div class="muted">備考：{{ o.note }}</div>{% endif %}
+  {% if faxes %}<div style="margin-top:8px">FAX原本：{% for x in faxes %}<a class="tag sea" href="{{ url_for('fax.review', fax_id=x.id) }}">{{ x.fax_no }}{{ '（訂正FAX）' if x.is_correction else '' }}</a> {% endfor %}
+    <span class="muted">承認者 {% for x in faxes %}{{ x.approved_by }} {{ x.approved_at }}{% if not loop.last %}／{% endif %}{% endfor %}</span></div>{% endif %}
+  {% if o.shipment %}<div class="okbox">納品書 <a href="{{ url_for('main.slip', slip_no=o.shipment.slip_no) }}">{{ o.shipment.slip_no }}</a>
+    （{{ o.shipment.total_amount|yen }}円・税抜） <a href="{{ url_for('main.trace_shipment', slip_no=o.shipment.slip_no) }}">追跡</a></div>{% endif %}
+</div>
+
+<h2>明細</h2>
+<table>
+  <tr><th>#</th><th>品名</th><th>注文</th><th>請求単位</th><th class="num">単価</th><th>ルート・加工指示</th><th>認証</th><th>割当ロット</th><th>状態</th><th></th></tr>
+  {% for l in o.lines %}
+  <tr><td>{{ l.line_no }}</td><td>{{ l.product_name }}<br><span class="muted">{{ l.product_spec }}</span></td>
+    <td>{{ l.order_qty }}{{ l.order_unit }}</td><td>{{ l.billing_unit }}</td><td class="num">{{ l.unit_price|yen }}円/{{ l.billing_unit }}</td>
+    <td>{{ l.route|route }}<br><span class="muted">{{ l.process_instruction }}</span></td>
+    <td>{% if l.cert_required %}<span class="tag warn">認証指定</span>{% else %}—{% endif %}</td>
+    <td>{% for a in l.allocations if a.status != 'released' %}{{ a.lot_no }} {{ a.planned_weight_g|kg }}kg{% if a.status == 'consumed' %}（出荷済）{% endif %}<br>{% endfor %}</td>
+    <td>{{ {'open':'受付','shipped':'出荷済','cancelled':'取消'}[l.status] }}{% if l.cancel_kind == '欠品' %}<br><span class="tag ng">欠品</span>{% endif %}</td>
+    <td>{% if l.status == 'open' %}<a class="btn small" href="{{ url_for('main.line_allocate', line_id=l.id) }}">分荷</a>{% endif %}</td></tr>
+  {% if l.status == 'open' %}
+  <tr><td></td><td colspan="9">
+    <details><summary>明細 {{ l.line_no }} を訂正・取消（理由必須）</summary>
+      <form method="post" action="{{ url_for('main.line_amend', line_id=l.id) }}" class="form-row" style="margin-top:8px">
+        <label>数量<input name="order_qty" value="{{ l.order_qty }}" size="5"></label>
+        <label>注文単位<select name="order_unit">{% for u in units %}<option {% if u == l.order_unit %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>
+        <label>請求単位<select name="billing_unit">{% for u in billing_units %}<option {% if u == l.billing_unit %}selected{% endif %}>{{ u }}</option>{% endfor %}</select></label>
+        <label>単価<input name="unit_price" value="{{ l.unit_price }}" size="7"></label>
+        <label>ルート<select name="route">{% for k, v in routes.items() %}<option value="{{ k }}" {% if k == l.route %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+        <label>加工指示<input name="process_instruction" value="{{ l.process_instruction }}"></label>
+        <label>認証指定<select name="cert_required"><option value="0">なし</option><option value="1" {% if l.cert_required %}selected{% endif %}>あり</option></select></label>
+        <label>訂正理由<input name="reason" required placeholder="例：先方FAXで数量変更"></label>
+        <button class="small">訂正する</button>
+      </form>
+      <form method="post" action="{{ url_for('main.line_cancel', line_id=l.id) }}" class="form-row">
+        <label>区分<select name="kind"><option value="取消">取消（顧客都合など）</option><option value="欠品">欠品（入荷できず出荷しない）</option></select></label>
+        <label>理由<input name="reason" required></label><button class="small danger">この明細を取消</button>
+      </form>
+    </details></td></tr>
+  {% endif %}
+  {% endfor %}
+</table>
+
+{% if o.status == 'open' %}
+<details class="card" style="margin-top:14px"><summary>受注全体を取消</summary>
+  <form method="post" action="{{ url_for('main.order_cancel', order_id=o.id) }}" class="form-row" style="margin-top:8px">
+    <label>取消理由<input name="reason" required></label><button class="danger">受注を取消</button>
+  </form>
+</details>
+{% endif %}
+
+{% include "_history.html" %}
+{% endblock %}

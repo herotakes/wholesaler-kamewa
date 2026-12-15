@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}加工{% endblock %}
+{% block content %}
+<h1>加工</h1>
+<div class="actions" style="margin-bottom:14px"><a class="btn primary big" href="{{ url_for('main.processing_new') }}">＋ 加工実績を登録</a></div>
+
+<h2>加工指示のある受注（未出荷）</h2>
+<table><tr><th>受注</th><th>納品先</th><th>品名</th><th>注文</th><th>加工指示</th><th>割当</th></tr>
+{% for l in waiting %}<tr><td>{{ l.order_no }}</td><td>{{ l.destination_name }}</td><td>{{ l.product_name }}</td><td>{{ l.order_qty }}{{ l.order_unit }}</td>
+  <td>{{ l.process_instruction }}</td><td>{% if l.allocations %}<span class="tag ok">割当済</span>{% else %}<a href="{{ url_for('main.line_allocate', line_id=l.id) }}">未割当</a>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">ありません</td></tr>{% endfor %}</table>
+
+<h2>加工実績</h2>
+<table>
+  <tr><th>番号</th><th>状態</th><th>投入</th><th class="num">投入 kg</th><th class="num">製品 kg</th><th class="num">副産物 kg</th><th class="num">廃棄 kg</th><th class="num">差 kg</th><th class="num">歩留まり</th></tr>
+  {% for r in runs %}
+  <tr><td><a href="{{ url_for('main.processing_detail', run_id=r.id) }}">{{ r.run_no }}</a></td>
+    <td>{% if r.status == 'confirmed' %}<span class="tag ok">確定</span>{% else %}<span class="tag warn">下書き</span>{% endif %}</td>
+    <td>{% for i in r.inputs %}{{ i.lot_no }}<br>{% endfor %}</td>
+    <td class="num">{{ r.input_g|kg }}</td><td class="num">{{ r.product_g|kg }}</td><td class="num">{{ r.byproduct_g|kg }}</td><td class="num">{{ r.waste_g|kg }}</td>
+    <td class="num">{{ r.variance_g|kg }}</td><td class="num">{{ '%.1f'|format(r.yield_pct) }}%</td></tr>
+  {% else %}<tr><td colspan="9" class="muted">加工実績はありません</td></tr>{% endfor %}
+</table>
+
+<h2>廃棄実績</h2>
+<table><tr><th>加工実績</th><th>投入ロット</th><th class="num">廃棄 kg</th><th>確定</th></tr>
+{% for w in waste %}<tr><td>{{ w.run_no }}</td><td>{{ w.input_lots }}</td><td class="num">{{ w.waste_g|kg }}</td><td class="muted">{{ w.confirmed_at }} {{ w.confirmed_by }}</td></tr>
+{% else %}<tr><td colspan="4" class="muted">ありません</td></tr>{% endfor %}</table>
+{% endblock %}

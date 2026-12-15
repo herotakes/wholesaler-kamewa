@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}分荷 {{ line.order_no }}{% endblock %}
+{% block content %}
+<h1>分荷：{{ line.destination_name }} / {{ line.product_name }}</h1>
+<div class="card">
+  <div class="form-row">
+    <div><div class="muted">受注</div><a href="{{ url_for('main.order_detail', order_id=line.order_id) }}">{{ line.order_no }}</a> {{ line.line_no }}行目</div>
+    <div><div class="muted">注文</div><b>{{ line.order_qty }}{{ line.order_unit }}</b>（{{ line.billing_unit }}請求 {{ line.unit_price|yen }}円）</div>
+    <div><div class="muted">ルート</div>{{ line.route|route }} {{ line.process_instruction }}</div>
+    <div><div class="muted">認証指定</div>{{ 'あり' if line.cert_required else 'なし' }}</div>
+  </div>
+</div>
+
+<h2>現在の割当</h2>
+<table><tr><th>ロット</th><th class="num">割当 kg</th><th class="num">尾・箱</th><th>認証</th><th>状態</th><th></th></tr>
+{% for a in line.allocations %}
+<tr><td><a href="{{ url_for('main.lot_detail', lot_id=a.lot_id) }}">{{ a.lot_no }}</a></td><td class="num">{{ a.planned_weight_g|kg }}</td><td class="num">{{ a.planned_count }}</td>
+  <td>{{ a.cert_status|cert }}</td><td>{{ {'active':'割当中','consumed':'出荷済','released':'解除'}[a.status] }}</td>
+  <td>{% if a.status == 'active' %}<form method="post" action="{{ url_for('main.allocation_release', alloc_id=a.id) }}" class="small">
+    <input name="reason" placeholder="解除理由" required><button class="danger">解除</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">割当はありません</td></tr>{% endfor %}</table>
+
+{% if line.status == 'open' %}
+<h2>ロットを割り当てる</h2>
+{% if not candidates %}
+<div class="problems">「{{ line.product_name }}」の在庫ロットがありません。{% if line.route == 'process' %}<a href="{{ url_for('main.processing_new') }}">加工実績を登録</a>してください。{% else %}<a href="{{ url_for('main.purchase_new') }}">仮仕入・入荷</a>を登録してください。{% endif %}</div>
+{% endif %}
+<p class="muted">古い順（先入れ先出し）に並べています。経過日数の多いロットから使ってください。</p>
+{% for c in candidates %}
+<form method="post" class="weigh-card">
+  <input type="hidden" name="lot_id" value="{{ c.id }}">
+  <div class="form-row">
+    <div style="min-width:220px"><b>{{ c.lot_no }}</b> <span class="tag sea">{{ c.kind|lotkind }}</span>
+      {% if c.hold %}<span class="tag ng">保留</span>{% endif %}
+      <span class="tag {{ 'ok' if c.cert_status == 'confirmed' else 'warn' }}">{{ c.cert_status|cert }}</span>
+      <span class="tag {{ 'ng' if (c.age_days or 0) >= 2 else ('warn' if (c.age_days or 0) >= 1 else 'sea') }}">経過{{ c.age_days }}日</span>{% if c.location %} <span class="muted">{{ c.location }}</span>{% endif %}<br>
+      <span class="muted">在庫 {{ c.on_hand_g|kg }} kg / 割当済 {{ c.allocated_g|kg }} kg / 割当可能 <b>{{ c.available_g|kg }}</b> kg</span></div>
+    <label>割当重量 kg<input class="kg" name="weight_kg" inputmode="decimal" {% if line.order_unit == 'kg' %}value="{{ line.order_qty }}"{% endif %} required></label>
+    <label>尾数・箱数<input class="cnt" name="count" inputmode="numeric" {% if line.order_unit != 'kg' %}value="{{ line.order_qty }}"{% endif %}></label>
+    <button class="primary big">割り当てる</button>
+  </div>
+</form>
+{% endfor %}
+
+<h2>欠品時の代替・欠品の記録</h2>
+{% if substitutes %}
+<p class="muted">同じ魚種の別規格・別形態の在庫です。代替する場合は理由を入力してください（納品書に「代替品」と表示し、代替率に集計します）。</p>
+{% for c in substitutes %}
+<form method="post" class="weigh-card">
+  <input type="hidden" name="lot_id" value="{{ c.id }}">
+  <div class="form-row">
+    <div style="min-width:220px"><b>{{ c.lot_no }}</b> {{ c.product_name }}（{{ c.product_spec }}）<br><span class="muted">割当可能 {{ c.available_g|kg }} kg・経過{{ c.age_days }}日</span></div>
+    <label>割当重量 kg<input class="kg" name="weight_kg" inputmode="decimal" required></label>
+    <label>尾数・箱数<input class="cnt" name="count" inputmode="numeric"></label>
+    <label>代替理由（必須）<input name="substitute_reason" required placeholder="例：規格欠品のため得意先了承済み"></label>
+    <button class="big">代替品を割り当てる</button>
+  </div>
+</form>
+{% endfor %}
+{% else %}<p class="muted">同じ魚種の代替候補の在庫はありません。</p>{% endif %}
+<form method="post" action="{{ url_for('main.line_cancel', line_id=line.id) }}" class="card form-row">
+  <input type="hidden" name="kind" value="欠品">
+  <label>入荷できず出荷しない場合（欠品として記録し、欠品率に集計）<input name="reason" required placeholder="例：入荷なし、得意先へ連絡済み"></label>
+  <button class="danger">欠品として取消</button>
+</form>
+{% endif %}
+{% endblock %}

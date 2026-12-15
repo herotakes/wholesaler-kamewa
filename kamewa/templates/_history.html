@@ -1,0 +1,8 @@
+<h2>変更履歴</h2>
+<table>
+  <tr><th>日時</th><th>操作者</th><th>操作</th><th>理由</th><th>原票・参照</th><th>変更前</th><th>変更後</th></tr>
+  {% for h in history %}
+  <tr><td class="muted">{{ h.at }}</td><td>{{ h.user }}</td><td>{{ h.action }}</td><td>{{ h.reason }}</td><td>{{ h.source_ref }}</td>
+    <td class="diff">{{ h.before_json or '' }}</td><td class="diff">{{ h.after_json or '' }}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">履歴はありません</td></tr>{% endfor %}
+</table>

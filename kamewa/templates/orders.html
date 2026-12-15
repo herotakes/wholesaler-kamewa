@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}受注{% endblock %}
+{% block content %}
+<h1>受注</h1>
+<div class="actions" style="margin-bottom:14px">
+  <a class="btn primary" href="{{ url_for('main.order_new') }}">＋ 受注を手入力</a>
+  <a class="btn" href="{{ url_for('main.order_import') }}">CSV取込（FAX・Web・電話）</a>
+  <form class="inline" method="get">
+    <input type="date" name="date" value="{{ date }}"> <button class="small">納品日で絞込</button>
+    {% if date %}<a href="{{ url_for('main.orders') }}">解除</a>{% endif %}
+  </form>
+</div>
+<table>
+  <tr><th>受注番号</th><th>納品日</th><th>経路</th><th>原票参照</th><th>取引先</th><th>納品先</th><th class="num">明細</th><th>状態</th><th>受付</th></tr>
+  {% for o in orders %}
+  <tr><td><a href="{{ url_for('main.order_detail', order_id=o.id) }}">{{ o.order_no }}</a></td><td>{{ o.delivery_date }}</td>
+    <td>{{ o.channel|channel }}</td><td>{{ o.source_ref }}</td><td>{{ o.customer_name }}</td><td>{{ o.destination_name }}</td>
+    <td class="num">{{ o.line_count }}</td>
+    <td>{% if o.status == 'shipped' %}<a class="tag ok" href="{{ url_for('main.slip', slip_no=o.slip_no) }}">出荷済 {{ o.slip_no }}</a>{% elif o.status == 'cancelled' %}<span class="tag">取消</span>{% else %}<span class="tag sea">受付</span>{% endif %}</td>
+    <td class="muted">{{ o.created_at }}<br>{{ o.created_by }}</td></tr>
+  {% else %}<tr><td colspan="9" class="muted">受注はありません</td></tr>{% endfor %}
+</table>
+{% endblock %}

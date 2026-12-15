@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}買付計画{% endblock %}
+{% block content %}
+<h1>買付計画（納品日 {{ date }}）</h1>
+<form method="get" class="form-row no-print">
+  <label>納品日<input type="date" name="date" value="{{ date }}"></label><button class="small">表示</button>
+  <a class="btn small" href="{{ url_for('ops.buying_csv', date=date) }}">買付リストCSV</a>
+  <a class="btn small" href="{{ url_for('ops.tags', date=date) }}">荷札を印刷</a>
+  <button type="button" class="small" onclick="window.print()">印刷</button>
+</form>
+<p class="muted">受注の締め {{ deadlines.deadline_order }}以降の受注をもとに、買付 {{ deadlines.deadline_buy }} までに必要な原料を見積ります。
+加工品は「注文kg ÷ 標準歩留まり」、尾で受けた注文は「尾数 × 1尾標準重量」で原料重量に換算します（見積値。標準値は商品マスタの仮値）。
+在庫・割当済み・加工品在庫を差し引いた量が買付必要量です。</p>
+
+{% for g in plan %}
+<div class="card">
+  <div class="form-row" style="justify-content:space-between;margin:0">
+    <h2 style="margin:0">{% if g.raw %}{{ g.raw.name }}（{{ g.raw.spec }}）{% else %}原料未設定{% endif %}</h2>
+    <div style="text-align:right"><div class="muted">買付必要量（見積）</div>
+      <div class="count">{{ g.buy_g|kg }} <small>kg</small>{% if g.buy_pieces %} <small>≒ {{ g.buy_pieces }}尾</small>{% endif %}</div></div>
+  </div>
+  <div class="form-row muted" style="gap:24px">
+    <span>必要量 {{ g.need_g|kg }} kg</span><span>原料在庫で充当 {{ g.stock_g|kg }} kg</span>
+    <span>加工品在庫（原料換算） {{ g.product_equiv_g|kg }} kg</span>
+    {% if g.actual_yield %}<span>加工実績の歩留まり {{ '%.1f'|format(g.actual_yield) }}%</span>{% endif %}
+    {% if g.unconvertible %}<span class="tag warn">換算できない明細 {{ g.unconvertible }}件</span>{% endif %}
+  </div>
+  <table>
+    <tr><th>受注</th><th>納品先</th><th>品名</th><th>注文</th><th>ルート</th><th class="num">原料換算 kg</th><th class="num">割当済 kg</th><th class="num">残り kg</th><th>換算</th></tr>
+    {% for i in g["items"] %}
+    <tr><td><a href="{{ url_for('main.order_detail', order_id=i.order_id) }}">{{ i.order_no }}</a></td><td>{{ i.destination }}</td>
+      <td>{{ i.product }}</td><td>{{ i.qty }}</td><td>{{ i.route|route }}</td>
+      <td class="num">{{ i.need_g|kg if i.need_g is not none else '—' }}</td><td class="num">{{ i.covered_g|kg }}</td>
+      <td class="num">{{ i.remaining_g|kg if i.remaining_g is not none else '—' }}</td><td class="muted">{{ i.note }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% else %}
+<div class="card muted">この納品日の未出荷受注はありません。</div>
+{% endfor %}
+{% endblock %}

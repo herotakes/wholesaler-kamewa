@@ -1,0 +1,18 @@
+{# 再帰：ロット → 加工 → 原料ロット → 仕入 #}
+{% macro origin(node) %}
+<div class="tree">
+  <div><b><a href="{{ url_for('main.lot_detail', lot_id=node.lot.id) }}">{{ node.lot.lot_no }}</a></b>
+    {{ node.lot.kind|lotkind }}・{{ node.lot.product_name }}（当初 {{ node.lot.initial_weight_g|kg }} kg）
+    <span class="tag {{ 'ok' if node.lot.cert_status == 'confirmed' else 'warn' }}">{{ node.lot.cert_status|cert }}</span></div>
+  {% if node.purchase %}
+  <div class="muted">仕入 {{ node.purchase.purchase_no }}：{{ node.purchase.supplier_name }} / 仮 {{ node.purchase.weight_g|kg }} kg・{{ node.purchase.provisional_unit_price|yen }}円/kg
+    {% if node.invoice_line %} / 確定明細 {{ node.invoice_line.external_key }}（{{ node.invoice_line.weight_g|kg }} kg・{{ node.invoice_line.unit_price|yen }}円/kg）
+    {% else %} / <span class="tag warn">確定明細 未着</span>{% endif %}</div>
+  {% endif %}
+  {% if node.processing %}
+  <div>← 加工 <a href="{{ url_for('main.processing_detail', run_id=node.processing.run.id) }}">{{ node.processing.run.run_no }}</a>
+    （投入 {{ node.processing.run.input_g|kg }} kg / 製品 {{ node.processing.run.product_g|kg }} kg / 副産物 {{ node.processing.run.byproduct_g|kg }} kg / 廃棄 {{ node.processing.run.waste_g|kg }} kg）</div>
+    {% for i in node.processing.inputs %}<div class="muted">投入 {{ i.weight_g|kg }} kg</div>{{ origin(i.origin) }}{% endfor %}
+  {% endif %}
+</div>
+{% endmacro %}

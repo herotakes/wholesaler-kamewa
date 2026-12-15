@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}ホーム{% endblock %}
+{% block content %}
+<h1>ホーム（業務日 {{ d.date }}）</h1>
+<div class="card form-row" style="gap:22px">
+  <span>期限：受注締め <b>{{ d.deadlines.deadline_order }}</b>（前夜）</span><span>買付 <b>{{ d.deadlines.deadline_buy }}</b></span>
+  <span>分荷・加工 <b>{{ d.deadlines.deadline_process }}</b></span><span>配送準備 <b>{{ d.deadlines.deadline_dispatch }}</b></span>
+  <a class="btn small" href="{{ url_for('ops.buying') }}">買付計画</a><a class="btn small" href="{{ url_for('ops.tags') }}">荷札を印刷</a>
+  <a class="btn small" href="{{ url_for('ops.deliveries') }}">配送・受領</a>
+</div>
+<div class="grid">
+  <div class="card"><div class="muted">今日の受注</div><div class="count">{{ d.today_orders|length }}</div></div>
+  <div class="card"><div class="muted">分荷・加工待ち（明細）</div><div class="count">{{ d.alloc_wait|length }}</div></div>
+  <div class="card"><div class="muted">出荷待ち（受注）</div><div class="count">{{ d.ship_wait|length }}</div></div>
+  <div class="card"><div class="muted">仕入照合待ち</div>
+    <div class="count">{{ d.provisional|length + d.unmatched|length + d.open_discrepancies|length + d.hold_purchases|length }}</div></div>
+</div>
+
+{% if d.fax_drafts %}
+<h2>FAX確認待ち</h2>
+<table><tr><th>FAX</th><th>読取</th><th>得意先</th><th>受付</th><th></th></tr>
+{% for x in d.fax_drafts %}<tr><td>{{ x.fax_no }}{% if x.is_correction %} <span class="tag warn">訂正FAX</span>{% endif %}</td>
+  <td>{% if x.ocr_mode == 'demo' %}<span class="tag warn">デモ読取</span>{% elif x.ocr_mode == 'live' %}<span class="tag sea">AI-OCR</span>{% else %}<span class="tag">手入力</span>{% endif %}</td>
+  <td>{{ x.customer_name or x.customer_text or '未確定' }}</td><td class="muted">{{ x.uploaded_at }}</td>
+  <td><a class="btn small primary" href="{{ url_for('fax.review', fax_id=x.id) }}">確認する</a></td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<h2>今日の受注</h2>
+<table>
+  <tr><th>受注番号</th><th>経路</th><th>原票参照</th><th>取引先</th><th>納品先</th><th class="num">明細</th><th>状態</th></tr>
+  {% for o in d.today_orders %}
+  <tr><td><a href="{{ url_for('main.order_detail', order_id=o.id) }}">{{ o.order_no }}</a></td>
+    <td>{{ o.channel|channel }}</td><td>{{ o.source_ref }}</td><td>{{ o.customer_name }}</td><td>{{ o.destination_name }}</td>
+    <td class="num">{{ o.line_count }}</td>
+    <td>{% if o.status == 'shipped' %}<span class="tag ok">出荷済 {{ o.slip_no }}</span>{% elif o.status == 'cancelled' %}<span class="tag">取消</span>{% else %}<span class="tag sea">受付</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">業務日の受注はありません</td></tr>{% endfor %}
+</table>
+
+<h2>分荷・加工待ち <small class="muted">期限 {{ d.deadlines.deadline_process }}</small></h2>
+<table>
+  <tr><th>受注</th><th>担当</th><th>納品先</th><th>品名</th><th>注文</th><th>ルート</th><th class="num">割当可能在庫 kg</th><th></th></tr>
+  {% for l in d.alloc_wait %}
+  <tr><td>{{ l.order_no }}</td><td>{{ l.assignee }}</td><td>{{ l.destination_name }}</td><td>{{ l.product_name }}</td>
+    <td>{{ l.order_qty }}{{ l.order_unit }}（{{ l.billing_unit }}請求）</td><td>{{ l.route|route }}</td>
+    <td class="num">{{ l.available_lot_g|kg }}</td>
+    <td>{% if l.available_lot_g > 0 %}<a class="btn small" href="{{ url_for('main.line_allocate', line_id=l.id) }}">分荷する</a>
+        {% elif l.route == 'process' %}<a class="btn small" href="{{ url_for('main.processing_new') }}">加工待ち</a>
+        {% else %}<a class="btn small" href="{{ url_for('main.purchase_new') }}">入荷待ち</a>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="8" class="muted">分荷待ちはありません</td></tr>{% endfor %}
+</table>
+
+<h2>出荷待ち <small class="muted">期限 {{ d.deadlines.deadline_dispatch }}</small></h2>
+<table>
+  <tr><th>受注</th><th>担当</th><th>納品日</th><th>納品先</th><th class="num">明細</th><th>状態・保留理由</th><th></th></tr>
+  {% for s in d.ship_wait %}
+  <tr><td>{{ s.order_no }}</td><td>{{ s.assignee }}</td><td>{{ s.delivery_date }}</td><td>{{ s.destination_name }}</td><td class="num">{{ s.lines }}</td>
+    <td>{% if not s.problems %}<span class="tag ok">出荷確定できます</span>{% else %}{% for p in s.problems %}<div class="muted" style="color:var(--ng)">{{ p }}</div>{% endfor %}{% endif %}</td>
+    <td><a class="btn small" href="{{ url_for('main.shipping_order', order_id=s.order_id) }}">計量・出荷へ</a></td></tr>
+  {% else %}<tr><td colspan="7" class="muted">出荷待ちはありません</td></tr>{% endfor %}
+</table>
+
+<h2>仕入照合待ち</h2>
+{% if d.held_lots %}<div class="problems" style="padding-left:14px;margin-bottom:8px">保留中のロット：{% for l in d.held_lots %}<a href="{{ url_for('main.lot_detail', lot_id=l.id) }}">{{ l.lot_no }}</a>（{{ l.hold_reason }}）{% if not loop.last %}、{% endif %}{% endfor %}</div>{% endif %}
+<table>
+  <tr><th>区分</th><th>内容</th><th></th></tr>
+  {% for p in d.provisional %}
+  <tr><td><span class="tag warn">仮仕入（確定待ち）</span></td>
+    <td>{{ p.purchase_no }} {{ p.supplier_name }} {{ p.product_name }} {{ p.weight_g|kg }} kg / ロット {{ p.lot_no }}</td>
+    <td><a class="btn small" href="{{ url_for('main.purchase_import') }}">確定仕入を取込</a></td></tr>
+  {% endfor %}
+  {% for p in d.hold_purchases %}
+  <tr><td><span class="tag ng">保留</span></td><td>{{ p.purchase_no }} 確定仕入と出荷・加工済み数量が矛盾</td>
+    <td><a class="btn small" href="{{ url_for('main.purchases') }}">確認</a></td></tr>
+  {% endfor %}
+  {% for u in d.unmatched %}
+  <tr><td><span class="tag warn">未照合の確定明細</span></td><td>{{ u.external_key }} {{ u.supplier_name }} {{ u.product_name }} {{ u.weight_g|kg }} kg</td>
+    <td><a class="btn small" href="{{ url_for('main.purchases') }}">照合する</a></td></tr>
+  {% endfor %}
+  {% for x in d.open_discrepancies %}
+  <tr><td><span class="tag ng">差異</span></td><td>{{ x.purchase_no }} {{ x.kind|disckind }}</td>
+    <td><a class="btn small" href="{{ url_for('main.purchases') }}#disc">確認</a></td></tr>
+  {% endfor %}
+  {% if not (d.provisional or d.unmatched or d.open_discrepancies or d.hold_purchases) %}
+  <tr><td colspan="3" class="muted">照合待ちはありません</td></tr>{% endif %}
+</table>
+
+{% if d.leftovers %}
+<h2>残品・繰越（業務日より前の在庫）</h2>
+<table><tr><th>ロット</th><th>品名</th><th class="num">経過日数</th><th class="num">在庫 kg</th><th>置場</th></tr>
+{% for l in d.leftovers %}<tr><td><a href="{{ url_for('main.lot_detail', lot_id=l.id) }}">{{ l.lot_no }}</a></td><td>{{ l.product_name }}</td>
+  <td class="num"><span class="tag {{ 'ng' if l.age_days >= 2 else 'warn' }}">{{ l.age_days }}日</span></td><td class="num">{{ l.on_hand_g|kg }}</td><td>{{ l.location or '—' }}</td></tr>{% endfor %}</table>
+{% endif %}
+
+{% if d.draft_runs %}
+<h2>未確定の加工実績</h2>
+<ul>{% for r in d.draft_runs %}<li><a href="{{ url_for('main.processing_detail', run_id=r.id) }}">{{ r.run_no }}</a>（下書き）</li>{% endfor %}</ul>
+{% endif %}
+
+<details class="card no-print" style="margin-top:28px">
+  <summary>デモデータを初期状態に戻す</summary>
+  <form method="post" action="{{ url_for('main.reset_demo') }}" class="form-row" style="margin-top:10px">
+    <label>確認のため RESET と入力<input name="confirm" autocomplete="off"></label>
+    <button class="danger">初期化する</button>
+  </form>
+</details>
+{% endblock %}

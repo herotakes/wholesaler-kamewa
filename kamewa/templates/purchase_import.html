@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}確定仕入CSV取込{% endblock %}
+{% block content %}
+<h1>確定仕入CSV取込（後着）</h1>
+{% if not preview %}
+<div class="card">
+  <p>荷受・仕入先から後で届く確定仕入明細を取り込み、早朝の仮仕入に紐づけます。同じ明細（仕入先コード＋伝票番号＋行番号）を再取込しても二重計上しません。</p>
+  <form method="post" enctype="multipart/form-data" class="form-row">
+    <label>CSVファイル<input type="file" name="file" accept=".csv"></label><button>プレビュー</button>
+  </form>
+  <form method="post" class="actions"><button name="use_sample" value="1" class="primary">同梱の見本CSV（purchase_confirmed_sample.csv）でプレビュー</button></form>
+</div>
+{% else %}
+<form method="post">
+<table>
+  <tr><th>行</th><th>外部明細キー</th><th>仕入先・商品</th><th>入荷日</th><th class="num">尾数</th><th class="num">重量 kg</th><th class="num">確定単価</th><th>紐づけ先（仮仕入）</th></tr>
+  {% for r in preview %}
+  <tr><td>{{ r.idx + 2 }}</td><td>{{ r.external_key }}</td>
+    <td>{{ r.supplier_name }}<br>{{ r.product_name }}</td><td>{{ r.arrival_date }}</td><td class="num">{{ r.pieces }}</td>
+    <td class="num">{{ r.weight_g|kg if r.weight_g is defined }}</td><td class="num">{{ r.unit_price|yen if r.unit_price is defined }}</td>
+    <td>
+      {% if r.errors %}<ul class="problems">{% for e in r.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+      {% elif r.duplicate %}<span class="tag">取込済み・スキップ（二重計上しません）</span>
+      {% else %}
+        <select name="sel_{{ r.idx }}">
+          <option value="">未照合のまま登録（後で選択）</option>
+          {% for c in r.candidates %}<option value="{{ c.id }}" {% if c.id == r.auto_purchase_id %}selected{% endif %}>{{ c.purchase_no }} / {{ c.lot_no }} / {{ c.weight_g|kg }}kg・{{ c.pieces }}尾・仮{{ c.provisional_unit_price|yen }}円</option>{% endfor %}
+        </select>
+        {% if r.auto_purchase_id %}<span class="tag ok">一意に一致</span>{% elif r.candidates %}<span class="tag warn">候補が複数：担当者が選択</span>{% else %}<span class="tag warn">候補なし</span>{% endif %}
+      {% endif %}</td></tr>
+  {% endfor %}
+</table>
+<input type="hidden" name="csv_text" value="{{ csv_text }}"><input type="hidden" name="filename" value="{{ filename }}">
+<div class="actions">
+  <button name="commit" value="1" class="primary big" {% if preview|selectattr('errors')|list %}disabled{% endif %}>この内容で取り込む</button>
+  <a class="btn" href="{{ url_for('main.purchase_import') }}">やり直す</a>
+</div>
+</form>
+{% endif %}
+{% endblock %}

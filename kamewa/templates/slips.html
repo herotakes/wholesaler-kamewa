@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}納品書{% endblock %}
+{% block content %}
+<h1>納品書（デモ・税抜）</h1>
+<div class="actions" style="margin-bottom:14px"><a class="btn" href="{{ url_for('main.sales_csv') }}">売上CSVをダウンロード（返品を含む）</a>
+  <a class="btn" href="{{ url_for('ops.deliveries') }}">配送・受領（便別）</a></div>
+<table>
+  <tr><th>納品書番号</th><th>納品日</th><th>取引先</th><th>納品先</th><th>受注</th><th class="num">税抜金額</th><th>確定</th><th></th></tr>
+  {% for s in slips %}
+  <tr><td><a href="{{ url_for('main.slip', slip_no=s.slip_no) }}">{{ s.slip_no }}</a></td><td>{{ s.delivery_date }}</td><td>{{ s.customer_name }}</td>
+    <td>{{ s.destination_name }}</td><td>{{ s.order_no }}</td><td class="num">{{ s.total_amount|yen }}円</td>
+    <td class="muted">{{ s.confirmed_at }} {{ s.confirmed_by }}</td>
+    <td><a href="{{ url_for('main.trace_shipment', slip_no=s.slip_no) }}">追跡</a></td></tr>
+  {% else %}<tr><td colspan="8" class="muted">発行済みの納品書はありません</td></tr>{% endfor %}
+  {% if slips %}<tr><th colspan="5">合計 {{ slips|length }} 件</th><th class="num" id="sales-total">{{ total|yen }}円</th><th colspan="2"></th></tr>{% endif %}
+</table>
+{% endblock %}

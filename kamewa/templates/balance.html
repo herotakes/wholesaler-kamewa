@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}数量収支{% endblock %}
+{% block content %}
+<h1>数量収支（業務日 {{ f }} 〜 {{ t }}）</h1>
+{% include "_analysis_nav.html" %}
+<p class="muted">期首在庫＋期間中の増減＝期末在庫を、認証区分・商品ごとに示します（単位 kg）。CoC監査で「認証品として受け入れた量を超えて認証品として出荷していないか」を確認する表です。区分はロットの現在の認証区分です。加工の廃棄は、加工投入と加工産出の差として現れます。</p>
+<table>
+  <tr><th>認証区分</th><th>商品</th><th class="num">期首</th>{% for k, label in cols %}<th class="num">{{ label }}</th>{% endfor %}<th class="num">その他</th><th class="num">期末</th><th>収支</th></tr>
+  {% for r in b.rows %}
+  <tr><td><span class="tag {{ 'ok' if r.cert_status == 'confirmed' else ('warn' if r.cert_status == 'pending' else '') }}">{{ r.cert_status|cert }}{% if r.scheme %}・{{ r.scheme }}{% endif %}</span></td>
+    <td>{{ r.product }}</td><td class="num">{{ r.opening|kg }}</td>
+    {% for k, label in cols %}<td class="num">{{ r[k]|kg if r[k] else '' }}</td>{% endfor %}
+    <td class="num">{{ r.other|kg if r.other else '' }}</td><td class="num"><b>{{ r.closing|kg }}</b></td>
+    <td>{% if r.check %}<span class="tag ok">一致</span>{% else %}<span class="tag ng">不一致</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="14" class="muted">在庫移動はありません</td></tr>{% endfor %}
+</table>
+<p>期間中の加工廃棄（加工実績の廃棄量）：<b>{{ b.processing_waste_g|kg }} kg</b></p>
+{% endblock %}

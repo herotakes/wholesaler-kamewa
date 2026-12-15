@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_origin.html" import origin %}
+{% block title %}追跡 {{ s.slip_no }}{% endblock %}
+{% block content %}
+<h1>追跡：納品書 <a href="{{ url_for('main.slip', slip_no=s.slip_no) }}">{{ s.slip_no }}</a></h1>
+<div class="card">{{ s.customer_name }} / {{ s.destination_name }} / 納品日 {{ s.delivery_date }} / 合計 {{ s.total_amount|yen }}円（税抜）<br>
+  受注 <a href="{{ url_for('main.order_detail', order_id=s.order_id) }}">{{ s.order_no }}</a>（{{ s.channel|channel }}{% if s.source_ref %}・原票 {{ s.source_ref }}{% endif %}）</div>
+{% for l in s.lines %}
+<div class="card" id="line-{{ l.id }}" {% if focus == l.id %}style="outline:3px solid #f2b705"{% endif %}>
+  <h2 style="margin-top:0">出荷明細 {{ l.line_no }}：{{ l.product_name }}
+    <a class="small" href="{{ url_for('main.trace_shipment', slip_no=s.slip_no, line=l.id) }}#line-{{ l.id }}">#</a></h2>
+  <div>注文明細 #{{ l.order_line.id }}：{{ l.order_line.order_qty }}{{ l.order_line.order_unit }}（{{ l.billing_unit }}請求）→ 正味 {{ l.weight_g|kg }} kg × {{ l.unit_price|yen }}円 ＝ {{ l.amount|yen }}円</div>
+  {% for o in l.origins %}
+  <h3>出荷ロット（{{ o.weight_g|kg }} kg{% if o.count %} / {{ o.count }}{% endif %}）</h3>
+  {{ origin(o.origin) }}
+  {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}
